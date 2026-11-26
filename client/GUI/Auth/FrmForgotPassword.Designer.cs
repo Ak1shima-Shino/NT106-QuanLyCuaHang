@@ -37,8 +37,8 @@ namespace RetailClient.GUI.Auth
             // 
             // lblEmail
             // 
-            this.lblEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.lblEmail.Location = new System.Drawing.Point(280, 130);
+            this.lblEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblEmail.Location = new System.Drawing.Point(294, 127);
             this.lblEmail.Name = "lblEmail";
             this.lblEmail.Size = new System.Drawing.Size(130, 30);
             this.lblEmail.TabIndex = 1;
@@ -46,15 +46,15 @@ namespace RetailClient.GUI.Auth
             // 
             // txtEmail
             // 
-            this.txtEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
+            this.txtEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.txtEmail.Location = new System.Drawing.Point(430, 127);
             this.txtEmail.Name = "txtEmail";
-            this.txtEmail.Size = new System.Drawing.Size(280, 30);
+            this.txtEmail.Size = new System.Drawing.Size(280, 38);
             this.txtEmail.TabIndex = 2;
             // 
             // btnSendReset
             // 
-            this.btnSendReset.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F);
+            this.btnSendReset.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnSendReset.Location = new System.Drawing.Point(380, 200);
             this.btnSendReset.Name = "btnSendReset";
             this.btnSendReset.Size = new System.Drawing.Size(240, 45);
@@ -65,10 +65,10 @@ namespace RetailClient.GUI.Auth
             // 
             // lnkLogin
             // 
-            this.lnkLogin.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.lnkLogin.Location = new System.Drawing.Point(340, 280);
+            this.lnkLogin.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lnkLogin.Location = new System.Drawing.Point(302, 278);
             this.lnkLogin.Name = "lnkLogin";
-            this.lnkLogin.Size = new System.Drawing.Size(150, 25);
+            this.lnkLogin.Size = new System.Drawing.Size(213, 25);
             this.lnkLogin.TabIndex = 4;
             this.lnkLogin.TabStop = true;
             this.lnkLogin.Text = "Quay về Đăng nhập";
@@ -76,10 +76,10 @@ namespace RetailClient.GUI.Auth
             // 
             // lnkHaveCode
             // 
-            this.lnkHaveCode.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.lnkHaveCode.Location = new System.Drawing.Point(500, 280);
+            this.lnkHaveCode.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lnkHaveCode.Location = new System.Drawing.Point(521, 278);
             this.lnkHaveCode.Name = "lnkHaveCode";
-            this.lnkHaveCode.Size = new System.Drawing.Size(170, 25);
+            this.lnkHaveCode.Size = new System.Drawing.Size(170, 23);
             this.lnkHaveCode.TabIndex = 5;
             this.lnkHaveCode.TabStop = true;
             this.lnkHaveCode.Text = "Tôi đã có mã";

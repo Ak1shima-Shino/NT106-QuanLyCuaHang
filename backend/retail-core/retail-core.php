@@ -89,6 +89,37 @@ add_action('rest_api_init', function () {
         'callback' => 'retail_core_reset_password',
         'permission_callback' => '__return_true',
     ]);
+
+    register_rest_route('retail/v1', '/permission-check', [
+        'methods' => 'GET',
+
+        'permission_callback' => 'retail_core_require_view_orders',
+
+        'callback' => function () {
+            return new WP_REST_Response([
+                'success' => true,
+                'message' => 'Ban co quyen xem don hang',
+            ], 200);
+        },
+    ]);
+
+    register_rest_route('retail/v1', '/categories', [
+        'methods' => 'GET',
+        'callback' => 'retail_core_get_categories',
+        'permission_callback' => '__return_true',
+    ]);
+
+    register_rest_route('retail/v1', '/products', [
+        'methods' => 'GET',
+        'callback' => 'retail_core_get_products',
+        'permission_callback' => '__return_true',
+    ]);
+
+    register_rest_route('retail/v1', '/products/(?P<id>\d+)', [
+        'methods'             => 'GET',
+        'callback'            => 'retail_get_product_detail',
+        'permission_callback' => '__return_true',
+    ]);
 });
 
 
@@ -297,6 +328,27 @@ function retail_core_require_jwt(WP_REST_Request $request)
     return true;
 }
 
+function retail_core_require_view_orders(WP_REST_Request $request)
+{
+    // Bước 1: xác thực người gửi request.
+    $authenticated = retail_core_require_jwt($request);
+
+    if (is_wp_error($authenticated)) {
+        return $authenticated;
+    }
+
+    // Bước 2: kiểm tra quyền xem đơn.
+    if (!current_user_can('retail_view_orders')) {
+        return new WP_Error(
+            'forbidden',
+            'Ban khong co quyen xem don hang',
+            ['status' => 403]
+        );
+    }
+
+    return true;
+}
+
 function retail_core_me()
 {
     $user = wp_get_current_user();
@@ -421,5 +473,148 @@ function retail_core_reset_password(WP_REST_Request $request)
     return new WP_REST_Response([
         'success' => true,
         'message' => 'Da dat lai mat khau',
+    ], 200);
+}
+
+function retail_core_get_categories(WP_REST_Request $request)
+{
+    // Kiểm tra WooCommerce đã đăng ký danh mục sản phẩm chưa.
+    if (!taxonomy_exists('product_cat')) {
+        return new WP_Error(
+            'woocommerce_unavailable',
+            'Danh muc san pham WooCommerce chua san sang',
+            ['status' => 503]
+        );
+    }
+
+    // Lấy các danh mục, kể cả danh mục chưa có sản phẩm.
+    $terms = get_terms([
+        'taxonomy' => 'product_cat',
+        'hide_empty' => false,
+        'orderby' => 'name',
+        'order' => 'ASC',
+    ]);
+
+    if (is_wp_error($terms)) {
+        return $terms;
+    }
+
+    // Chọn các trường cần gửi về WinForms.
+    $categories = [];
+
+    foreach ($terms as $term) {
+        $categories[] = [
+            'id' => (int) $term->term_id,
+            'name' => $term->name,
+            'slug' => $term->slug,
+            'parent_id' => (int) $term->parent,
+        ];
+    }
+
+    return new WP_REST_Response([
+        'success' => true,
+        'categories' => $categories,
+    ], 200);
+}
+
+function retail_core_get_products(WP_REST_Request $request)
+{
+    if (!function_exists('wc_get_products')) {
+        return new WP_Error(
+            'woocommerce_unavailable',
+            'WooCommerce chưa sẵn sàng.',
+            ['status' => 503]
+        );
+    }
+
+    $search = sanitize_text_field((string) ($request->get_param('search') ?? ''));
+
+    $category = sanitize_text_field(
+        (string) ($request->get_param('category') ?? '')
+    );
+
+    $page = max(1, (int) $request->get_param('page'));
+
+    $per_page = (int) ($request->get_param('per_page') ?? 10);
+    $per_page = max(1, min(50, $per_page));
+
+    $args = [
+        'status' => 'publish',
+        'visibility' => 'catalog',
+        'limit' => $per_page,
+        'page' => $page,
+        'paginate' => true,
+        'orderby' => 'date',
+        'order' => 'DESC',
+        's' => $search,
+        'search_columns' => ['post_title'],
+    ];
+
+    if ($category !== '') {
+        $args['category'] = [$category];
+    }
+
+    $result = wc_get_products($args);
+    $products = $result->products;
+
+    $items = [];
+
+    foreach ($products as $product) {
+        // Không đưa sản phẩm bị ẩn khỏi danh mục ra danh sách.
+
+        $items[] = [
+            'id' => $product->get_id(),
+            'name' => $product->get_name(),
+            'price' => $product->get_price(),
+            'stock_status' => $product->get_stock_status(),
+        ];
+    }
+
+    return new WP_REST_Response([
+        'success' => true,
+        'products' => $items,
+        'pagination' => [
+            'page'        => $page,
+            'per_page'    => $per_page,
+            'total'       => (int) $result->total,
+            'total_pages' => (int) $result->max_num_pages,
+        ],
+    ], 200);
+}
+
+function retail_get_product_detail(WP_REST_Request $request)
+{
+    $id = (int) $request->get_param('id');
+
+    $product = wc_get_product($id);
+
+    // Chỉ trả sản phẩm đã xuất bản và được hiển thị trong catalog.
+    if (
+        !$product ||
+        $product->is_type('variation') ||
+        $product->get_status() !== 'publish' ||
+        !in_array(
+            $product->get_catalog_visibility(),
+            ['visible', 'catalog'],
+            true
+        ) ||
+        get_post_field('post_password', $id) !== ''
+    ) {
+        return new WP_REST_Response([
+            'success' => false,
+            'message' => 'Không tìm thấy sản phẩm.',
+        ], 404);
+    }
+
+    return new WP_REST_Response([
+        'success' => true,
+        'product' => [
+            'id'                => $product->get_id(),
+            'name'              => $product->get_name(),
+            'price'             => $product->get_price(),
+            'stock_status'      => $product->get_stock_status(),
+            'description'       => $product->get_description(),
+            'short_description' => $product->get_short_description(),
+        ],
     ], 200);
 }

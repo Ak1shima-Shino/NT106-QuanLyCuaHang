@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Listen for Xdebug - Retail Core (Laragon)",
+            "type": "php",
+            "request": "launch",
+            "hostname": "127.0.0.1",
+            "port": 9003,
+            "stopOnEntry": false,
+            "pathMappings": {
+                "C:/laragon/www/retail-management/wp-content/plugins/retail-core": "${workspaceFolder}/backend/retail-core"
+            },
+            "log": false,
+            "xdebugSettings": {
+                "max_children": 128,
+                "max_depth": 3
+            }
+        }
+    ]
+}

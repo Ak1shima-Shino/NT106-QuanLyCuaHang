@@ -33,7 +33,7 @@ namespace RetailClient.GUI.Auth
             // lblTitle
             // 
             this.lblTitle.Font = new System.Drawing.Font("Microsoft Sans Serif", 20F, System.Drawing.FontStyle.Bold);
-            this.lblTitle.Location = new System.Drawing.Point(300, 30);
+            this.lblTitle.Location = new System.Drawing.Point(421, 80);
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new System.Drawing.Size(400, 45);
             this.lblTitle.TabIndex = 0;
@@ -42,17 +42,17 @@ namespace RetailClient.GUI.Auth
             // 
             // lblUsername
             // 
-            this.lblUsername.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.lblUsername.Location = new System.Drawing.Point(260, 110);
+            this.lblUsername.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblUsername.Location = new System.Drawing.Point(346, 170);
             this.lblUsername.Name = "lblUsername";
-            this.lblUsername.Size = new System.Drawing.Size(160, 30);
+            this.lblUsername.Size = new System.Drawing.Size(252, 51);
             this.lblUsername.TabIndex = 1;
             this.lblUsername.Text = "Tên đăng nhập:";
             // 
             // lblEmail
             // 
-            this.lblEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.lblEmail.Location = new System.Drawing.Point(260, 170);
+            this.lblEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblEmail.Location = new System.Drawing.Point(346, 227);
             this.lblEmail.Name = "lblEmail";
             this.lblEmail.Size = new System.Drawing.Size(160, 30);
             this.lblEmail.TabIndex = 2;
@@ -60,8 +60,8 @@ namespace RetailClient.GUI.Auth
             // 
             // lblPassword
             // 
-            this.lblPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.lblPassword.Location = new System.Drawing.Point(260, 230);
+            this.lblPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblPassword.Location = new System.Drawing.Point(346, 290);
             this.lblPassword.Name = "lblPassword";
             this.lblPassword.Size = new System.Drawing.Size(160, 30);
             this.lblPassword.TabIndex = 3;
@@ -69,51 +69,51 @@ namespace RetailClient.GUI.Auth
             // 
             // lblConfirmPassword
             // 
-            this.lblConfirmPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.lblConfirmPassword.Location = new System.Drawing.Point(260, 290);
+            this.lblConfirmPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblConfirmPassword.Location = new System.Drawing.Point(346, 346);
             this.lblConfirmPassword.Name = "lblConfirmPassword";
-            this.lblConfirmPassword.Size = new System.Drawing.Size(160, 30);
+            this.lblConfirmPassword.Size = new System.Drawing.Size(238, 44);
             this.lblConfirmPassword.TabIndex = 4;
             this.lblConfirmPassword.Text = "Xác nhận MK:";
             // 
             // txtUsername
             // 
-            this.txtUsername.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.txtUsername.Location = new System.Drawing.Point(440, 107);
+            this.txtUsername.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtUsername.Location = new System.Drawing.Point(604, 170);
             this.txtUsername.Name = "txtUsername";
-            this.txtUsername.Size = new System.Drawing.Size(280, 30);
+            this.txtUsername.Size = new System.Drawing.Size(280, 38);
             this.txtUsername.TabIndex = 5;
             // 
             // txtEmail
             // 
-            this.txtEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.txtEmail.Location = new System.Drawing.Point(440, 167);
+            this.txtEmail.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtEmail.Location = new System.Drawing.Point(604, 227);
             this.txtEmail.Name = "txtEmail";
-            this.txtEmail.Size = new System.Drawing.Size(280, 30);
+            this.txtEmail.Size = new System.Drawing.Size(280, 38);
             this.txtEmail.TabIndex = 6;
             // 
             // txtPassword
             // 
-            this.txtPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.txtPassword.Location = new System.Drawing.Point(440, 227);
+            this.txtPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtPassword.Location = new System.Drawing.Point(604, 287);
             this.txtPassword.Name = "txtPassword";
-            this.txtPassword.Size = new System.Drawing.Size(280, 30);
+            this.txtPassword.Size = new System.Drawing.Size(280, 38);
             this.txtPassword.TabIndex = 7;
             this.txtPassword.UseSystemPasswordChar = true;
             // 
             // txtConfirmPassword
             // 
-            this.txtConfirmPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
-            this.txtConfirmPassword.Location = new System.Drawing.Point(440, 287);
+            this.txtConfirmPassword.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtConfirmPassword.Location = new System.Drawing.Point(604, 346);
             this.txtConfirmPassword.Name = "txtConfirmPassword";
-            this.txtConfirmPassword.Size = new System.Drawing.Size(280, 30);
+            this.txtConfirmPassword.Size = new System.Drawing.Size(280, 38);
             this.txtConfirmPassword.TabIndex = 8;
             this.txtConfirmPassword.UseSystemPasswordChar = true;
             // 
             // btnRegister
             // 
-            this.btnRegister.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F);
-            this.btnRegister.Location = new System.Drawing.Point(400, 350);
+            this.btnRegister.Font = new System.Drawing.Font("Microsoft Sans Serif", 16.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnRegister.Location = new System.Drawing.Point(481, 419);
             this.btnRegister.Name = "btnRegister";
             this.btnRegister.Size = new System.Drawing.Size(200, 45);
             this.btnRegister.TabIndex = 9;
@@ -123,10 +123,10 @@ namespace RetailClient.GUI.Auth
             // 
             // lnkLogin
             // 
-            this.lnkLogin.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.lnkLogin.Location = new System.Drawing.Point(380, 420);
+            this.lnkLogin.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lnkLogin.Location = new System.Drawing.Point(436, 488);
             this.lnkLogin.Name = "lnkLogin";
-            this.lnkLogin.Size = new System.Drawing.Size(250, 25);
+            this.lnkLogin.Size = new System.Drawing.Size(295, 25);
             this.lnkLogin.TabIndex = 10;
             this.lnkLogin.TabStop = true;
             this.lnkLogin.Text = "Đã có tài khoản? Đăng nhập";
@@ -137,7 +137,7 @@ namespace RetailClient.GUI.Auth
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(1033, 518);
+            this.ClientSize = new System.Drawing.Size(1263, 685);
             this.Controls.Add(this.lnkLogin);
             this.Controls.Add(this.btnRegister);
             this.Controls.Add(this.txtConfirmPassword);
