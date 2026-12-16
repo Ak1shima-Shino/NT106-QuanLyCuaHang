@@ -67,11 +67,19 @@ namespace RetailClient.GUI.Auth
 
                 txtPassword.Text = "";
 
-                FrmAuthSession frm = new FrmAuthSession();
-                frm.Show();
                 _sessionOpened = true;
-
-                this.Hide();
+                Hide();
+                try
+                {
+                    using (var store = new FrmRetail())
+                        store.ShowDialog();
+                }
+                finally
+                {
+                    SessionManager.Clear();
+                    _sessionOpened = false;
+                    if (!IsDisposed && !Disposing) Show();
+                }
             }
 
             catch (Exception ex)

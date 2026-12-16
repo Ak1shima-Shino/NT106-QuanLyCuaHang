@@ -52,6 +52,55 @@ NT106-QuanLyCuaHang/
 └── README.md
 ```
 
+## Chạy module 1–7 trên máy local
+
+1. Trong thư mục `backend/retail-core`, chạy `composer install`. Đưa thư mục `retail-core` kèm `vendor` vào `wp-content/plugins` của WordPress. Bật WooCommerce và Retail Core. Giữ cấu hình `RETAIL_JWT_SECRET` hiện có hoặc khai báo một khóa riêng tối thiểu 32 ký tự trong `wp-config.php`.
+2. Trong WooCommerce, bật quản lý tồn kho và chọn đồng tiền cửa hàng. Luồng COD dùng sản phẩm loại **Simple product** có theo dõi số lượng. Sản phẩm mới tạo từ WinForms có tồn bằng 0. Nhập kho trước khi đặt thử.
+3. Tạo tài khoản **Manager** đầu tiên trong phần Users của WordPress. Quản lý có thể tạo **Staff** trong WinForms. Khách hàng tự đăng ký từ màn hình đăng nhập. Đặt lại mật khẩu dùng dịch vụ gửi mail đã cấu hình trên WordPress.
+4. Từ thư mục dự án, chạy Socket Server và build WinForms bằng .NET SDK 10 trên Windows có .NET Framework 4.8.
+
+```powershell
+dotnet run --project socket-server/Server/Server.csproj
+```
+
+Mở PowerShell thứ hai và chạy các lệnh sau.
+
+```powershell
+dotnet build client/RetailClient.csproj -c Release
+.\client\bin\Release\RetailClient.exe
+```
+
+WinForms lấy URL REST và địa chỉ Socket từ `client/App.config`. Có thể ghi đè bằng các biến môi trường `RETAIL_API_URL`, `RETAIL_SOCKET_HOST` và `RETAIL_SOCKET_PORT`. Socket Server lấy URL WordPress và cổng TCP từ `socket-server/Server/appsettings.json`. Khi dùng URL khác, cập nhật `WordPressPermissionUrl` trong file đó.
+
+### Luồng kiểm tra
+
+- Nhân viên tạo một sản phẩm đơn giản, nhập số lượng và thử sửa danh mục hoặc ảnh.
+- Khách tìm sản phẩm, thêm vào giỏ, đặt COD và mở **Đơn của tôi**.
+- Nhân viên mở **Quản lý đơn**, xác nhận đơn, chuyển sang đang giao rồi đánh dấu hoàn thành sau khi thu tiền. Quản lý xem số đơn và doanh thu theo ngày Việt Nam trong **Dashboard**.
+- Tạo thêm một đơn đang chờ và hủy với lý do. Đối chiếu tồn kho và lịch sử nhập, trừ, hoàn kho. Đơn hoàn thành và đơn đã hủy là trạng thái cuối.
+- Thử khóa một nhân viên đang đăng nhập. API và Socket sẽ từ chối phiên cũ; sau khi mở khóa, nhân viên đăng nhập lại.
+
+Giá và tồn kho lấy từ WooCommerce. Đơn COD có phí giao hàng bằng 0 và được ghi vào WooCommerce. Retail Core tự tạo ba bảng nhỏ để lưu mã chống trùng đơn, lịch sử kho và sự kiện. Dashboard tổng hợp các đơn tạo trong WinForms. Socket kiểm tra thay đổi khoảng 2 giây một lần và WinForms tải dữ liệu mới khi kết nối lại. Khi Socket gián đoạn, các thao tác REST và nút làm mới vẫn dùng được.
+
+
+### Gửi mã khôi phục qua Gmail
+
+Bật xác minh hai bước cho Gmail dùng để gửi thư và tạo **Mật khẩu ứng dụng**. [Hướng dẫn của Google](https://support.google.com/accounts/answer/185833)
+
+Trong `wp-config.php` của website WordPress, điền hai giá trị bên dưới trước dòng nạp `wp-settings.php`. Trên Laragon của dự án, file này nằm ở `D:/laragon/www/retail-management/wp-config.php`.
+
+```php
+define('RETAIL_GMAIL_ADDRESS', '');
+define('RETAIL_GMAIL_APP_PASSWORD', '');
+```
+
+`RETAIL_GMAIL_ADDRESS` là địa chỉ Gmail gửi thư. `RETAIL_GMAIL_APP_PASSWORD` là Mật khẩu ứng dụng 16 ký tự. Điền hai giá trị ngay trên máy chạy WordPress.
+
+Đăng ký một tài khoản thử bằng email bạn có thể mở. Trong WinForms, chọn **Quên mật khẩu**, nhập email đó rồi kiểm tra hộp thư đến hoặc thư rác. Lấy tên đăng nhập và mã khôi phục từ thư để dùng trong màn **Đặt lại mật khẩu**.
+
+Phần khôi phục kết nối tới `smtp.gmail.com:587` bằng STARTTLS. Khi cả hai giá trị để trống, thư tiếp tục đi qua cấu hình gửi mail của WordPress, ví dụ Mailpit trên Laragon. [Thông số SMTP của Google](https://developers.google.com/workspace/gmail/imap/imap-smtp)
+
+
 ## REST API
 
 Backend cung cấp REST API thông qua plugin **Retail Core** trên WordPress.

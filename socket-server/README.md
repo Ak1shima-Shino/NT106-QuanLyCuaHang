@@ -69,6 +69,11 @@ Máy hiện tại có cổng `9000` nằm trong danh sách dành riêng và PID 
 cổng cấu hình bị dành riêng hoặc đang được sử dụng (`AddressAlreadyInUse`), chọn
 cổng khác trong `Server/appsettings.json` và đổi cổng kết nối ở client cho khớp.
 
+### Theo dõi cập nhật trong WinForms
+
+WinForms mở một kết nối TCP và gửi `{"type":"watch","token":"<access_token>"}` làm message đầu. C# Server gọi `/socket-events` cạnh route `/permission-check` mỗi 2 giây với JWT của kết nối. WordPress kiểm tra phiên và lọc sự kiện theo vai trò và chủ đơn. Socket gửi `changed` khi có cập nhật và `pong` khi chưa có thay đổi. WinForms tải lại màn hình liên quan, tự kết nối lại sau lỗi và tải dữ liệu hiện tại khi kết nối lại. Luồng `auth`, `ping` và `disconnect` bên dưới vẫn dùng để kiểm tra kết nối cho tài khoản nội bộ.
+
+
 ## Giao thức TCP
 
 Dùng UTF-8 không BOM, mỗi message là một JSON object trên một dòng, kết thúc bằng
@@ -125,10 +130,7 @@ Gửi ping định kỳ ngắn hơn `IdleTimeoutSeconds` để giữ kết nối
 
 Trả `{"type":"disconnected","success":true,"code":"ok","message":"Da dong ket noi."}` rồi đóng TCP.
 
-Phiên bản này kiểm tra token/quyền **lúc kết nối**. Token hết hạn, logout hoặc đổi
-quyền sau đó chưa tự đóng phiên TCP đã được chấp nhận; lần kết nối tiếp theo sẽ
-kiểm tra lại với WordPress. Chưa triển khai sự kiện đơn hàng/chat hay tự kết nối
-TCP trong WinForms; các handler nghiệp vụ có thể bổ sung sau xác thực.
+Luồng kiểm tra kết nối dùng message auth xác thực khi kết nối. Luồng watch xác thực lại khi đọc sự kiện.
 
 ## Ví dụ client C# WinForms (.NET Framework 4.8)
 

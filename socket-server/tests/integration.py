@@ -31,7 +31,14 @@ class FakeWordPress(BaseHTTPRequestHandler):
         with self.lock:
             self.requests.append((self.path, token))
         status, body = 200, b'{"success":true}'
-        if token == "Bearer denied":
+        if token == "Bearer valid-watch" and "/socket-events" in self.path:
+            if self.path.endswith("after=40"):
+                body = b'{"success":true,"cursor":41,"events":[{"type":"order_created"}]}'
+            elif self.path.endswith("after=41"):
+                status, body = 401, b'{"code":"revoked_token"}'
+            else:
+                body = b'{"success":true,"cursor":40,"events":[]}'
+        elif token == "Bearer denied":
             status, body = 403, b'{"code":"forbidden"}'
         elif token == "Bearer invalid":
             status, body = 401, b'{"code":"invalid_token"}'
@@ -190,6 +197,24 @@ class IntegrationTests(unittest.TestCase):
         with FakeWordPress.lock:
             self.assertIn(("/wp-json/retail/v1/permission-check", "Bearer valid-forwarded"),
                           FakeWordPress.requests)
+
+    def test_watch_forwards_updates_and_revalidates_session(self):
+        with Peer(self.port) as peer:
+            peer.send({"type": "watch", "token": "valid-watch"})
+            self.assertTrue(peer.receive()["success"])
+            changed = peer.receive()
+            self.assertEqual((changed["type"], changed["code"]), ("changed", "order_created"))
+            expired = peer.receive()
+            self.assertEqual((expired["type"], expired["code"]), ("error", "invalid_token"))
+            self.assertTrue(peer.closed())
+
+        with FakeWordPress.lock:
+            calls = [path for path, token in FakeWordPress.requests if token == "Bearer valid-watch"]
+        self.assertEqual(calls, [
+            "/wp-json/retail/v1/socket-events",
+            "/wp-json/retail/v1/socket-events?after=40",
+            "/wp-json/retail/v1/socket-events?after=41",
+        ])
 
     def test_wordpress_rejections(self):
         for token, code in [("invalid", "invalid_token"), ("revoked", "invalid_token"),

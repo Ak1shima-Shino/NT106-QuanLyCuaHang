@@ -11,12 +11,7 @@ namespace RetailClient.Services
 {
     public class AuthService
     {
-        private static readonly HttpClient Http = new HttpClient
-        {
-            BaseAddress = new Uri(
-                "http://retail-management.test/wp-json/retail/v1/"
-            )
-        };
+        private static readonly HttpClient Http = RetailApi.Http;
 
         // Login
         public async Task<LoginResponse> LoginAsync(

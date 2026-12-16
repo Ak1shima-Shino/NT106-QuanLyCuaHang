@@ -29,7 +29,11 @@ try
         UseCookies = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     };
-    using var httpClient = new HttpClient(httpHandler) { Timeout = Timeout.InfiniteTimeSpan };
+    using var httpClient = new HttpClient(httpHandler)
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+        MaxResponseContentBufferSize = 16384
+    };
     var auth = new WordPressAuthService(httpClient, options);
     var server = new TcpSocketServer(options, new ClientHandler(auth, options));
     await server.RunAsync(stopping.Token);

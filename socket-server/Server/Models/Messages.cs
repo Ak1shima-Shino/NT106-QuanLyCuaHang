@@ -17,3 +17,5 @@ public sealed record AuthenticationResult(bool Success, string Code, string Mess
     public static AuthenticationResult BackendUnavailable =>
         new(false, "backend_unavailable", "Khong the xac thuc voi WordPress.");
 }
+
+public sealed record EventBatch(string Code, long Cursor, string[] Types);
