@@ -23,7 +23,7 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
                     return;
 
                 var message = Parse(line);
-                if (message.Type != "auth")
+                if (message.Type is not ("auth" or "watch"))
                 {
                     await connection.SendAsync(new("auth_result", false,
                         "auth_required", "Message dau tien phai la auth."), timeout.Token);
@@ -34,6 +34,17 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
                 {
                     await connection.SendAsync(new("auth_result", false,
                         "missing_token", "Can gui token khong rong, khong kem tien to Bearer."), timeout.Token);
+                    return;
+                }
+
+                if (message.Type == "watch")
+                {
+                    var first = await authService.ReadEventsAsync(message.Token, null, timeout.Token);
+                    authenticated = first.Code == "ok";
+                    await connection.SendAsync(new("auth_result", authenticated, first.Code,
+                        authenticated ? "Da theo doi cap nhat." : "Khong mo duoc ket noi cap nhat."), timeout.Token);
+                    if (authenticated)
+                        await WatchAsync(connection, message.Token, first.Cursor, cancellationToken);
                     return;
                 }
 
@@ -93,6 +104,29 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
         finally
         {
             Console.WriteLine($"[{DateTimeOffset.Now:O}] {endpoint}: disconnected");
+        }
+    }
+
+    private async Task WatchAsync(ClientConnection connection, string token, long cursor,
+        CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            var batch = await authService.ReadEventsAsync(token, cursor, cancellationToken);
+            if (batch.Code != "ok")
+            {
+                await connection.SendAsync(new("error", false, batch.Code, "Ket noi cap nhat da dung."),
+                    cancellationToken);
+                return;
+            }
+
+            cursor = batch.Cursor;
+            if (batch.Types.Length > 0)
+                await connection.SendAsync(new("changed", true, string.Join(",", batch.Types), "Co cap nhat."),
+                    cancellationToken);
+            else
+                await connection.SendAsync(new("pong", true, "ok", "Pong."), cancellationToken);
         }
     }
 

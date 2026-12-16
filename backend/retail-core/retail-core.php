@@ -12,6 +12,14 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/includes/store.php';
+require_once __DIR__ . '/includes/mail.php';
+
+add_action('before_woocommerce_init', function () {
+    if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
+    }
+});
 
 function retail_core_activate()
 {
@@ -38,18 +46,14 @@ register_activation_hook(
 );
 
 add_action('wp_set_password', function ($password, $user_id) {
-    $version = (int) get_user_meta(
-        $user_id,
-        'retail_jwt_version',
-        true
-    );
-
-    update_user_meta(
-        $user_id,
-        'retail_jwt_version',
-        $version + 1
-    );
+    retail_invalidate_token($user_id);
 }, 10, 2);
+
+function retail_invalidate_token($user_id)
+{
+    $version = (int) get_user_meta($user_id, 'retail_jwt_version', true);
+    update_user_meta($user_id, 'retail_jwt_version', $version + 1);
+}
 
 
 add_action('rest_api_init', function () {
@@ -197,6 +201,9 @@ function retail_core_login(WP_REST_Request $request)
     $user = wp_authenticate(trim($username), $password);
 
     if (is_wp_error($user)) {
+        if ($user->get_error_code() === 'account_locked') {
+            return $user;
+        }
         return new WP_Error(
             'invalid_credentials',
             'Ten dang nhap hoac mat khau khong dung',
@@ -306,6 +313,10 @@ function retail_core_require_jwt(WP_REST_Request $request)
         );
     }
 
+    if (retail_user_locked($user->ID)) {
+        return retail_error('account_locked', 'Tài khoản đã bị khóa.', 401);
+    }
+
     $current_version = (int) get_user_meta(
         $user->ID,
         'retail_jwt_version',
@@ -366,18 +377,8 @@ function retail_core_me()
 
 function retail_core_logout()
 {
-    $user_id = get_current_user_id();
-    $version = (int) get_user_meta(
-        $user_id,
-        'retail_jwt_version',
-        true
-    );
+    retail_invalidate_token(get_current_user_id());
 
-    update_user_meta(
-        $user_id,
-        'retail_jwt_version',
-        $version + 1
-    );
 
     return new WP_REST_Response([
         'success' => true,
@@ -431,7 +432,7 @@ function retail_core_forgot_password(WP_REST_Request $request)
         . "Ma khoi phuc: {$key}\n\n"
         . "Nhap ma nay trong ung dung de dat mat khau moi.";
 
-    if (!wp_mail($user->user_email, 'Khoi phuc mat khau', $message)) {
+    if (!retail_send_reset_mail($user->user_email, $message)) {
         error_log('Retail Core: khong gui duoc email khoi phuc');
     }
 
@@ -541,6 +542,7 @@ function retail_core_get_products(WP_REST_Request $request)
     $args = [
         'status' => 'publish',
         'visibility' => 'catalog',
+        'has_password' => false,
         'limit' => $per_page,
         'page' => $page,
         'paginate' => true,
@@ -560,14 +562,7 @@ function retail_core_get_products(WP_REST_Request $request)
     $items = [];
 
     foreach ($products as $product) {
-        // Không đưa sản phẩm bị ẩn khỏi danh mục ra danh sách.
-
-        $items[] = [
-            'id' => $product->get_id(),
-            'name' => $product->get_name(),
-            'price' => $product->get_price(),
-            'stock_status' => $product->get_stock_status(),
-        ];
+        $items[] = retail_product_row($product);
     }
 
     return new WP_REST_Response([
@@ -584,6 +579,9 @@ function retail_core_get_products(WP_REST_Request $request)
 
 function retail_get_product_detail(WP_REST_Request $request)
 {
+    if (!function_exists('wc_get_product')) {
+        return retail_error('woocommerce_unavailable', 'WooCommerce chưa sẵn sàng.', 503);
+    }
     $id = (int) $request->get_param('id');
 
     $product = wc_get_product($id);
@@ -608,13 +606,9 @@ function retail_get_product_detail(WP_REST_Request $request)
 
     return new WP_REST_Response([
         'success' => true,
-        'product' => [
-            'id'                => $product->get_id(),
-            'name'              => $product->get_name(),
-            'price'             => $product->get_price(),
-            'stock_status'      => $product->get_stock_status(),
-            'description'       => $product->get_description(),
-            'short_description' => $product->get_short_description(),
+        'product' => retail_product_row($product) + [
+            'description' => wp_strip_all_tags($product->get_description()),
+            'short_description' => wp_strip_all_tags($product->get_short_description()),
         ],
     ], 200);
 }
