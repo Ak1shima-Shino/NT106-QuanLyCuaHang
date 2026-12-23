@@ -1,5 +1,7 @@
 using System;
+using System.Net.Http;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using RetailClient.DTO;
 using RetailClient.Services;
@@ -91,6 +93,27 @@ namespace RetailClient.GUI.Auth
                     MessageBoxIcon.Information);
 
                 this.Close();
+            }
+            catch (TaskCanceledException)
+            {
+                MessageBox.Show(
+                    "Máy chủ không phản hồi trong thời gian chờ " +
+                    RetailApi.Http.Timeout.TotalSeconds.ToString("0") + " giây. " +
+                    "Kiểm tra Apache và MySQL trong Laragon.\n\n" +
+                    "API: " + RetailApi.Http.BaseAddress + "\n\n" +
+                    "Tài khoản có thể đã được tạo. Hãy thử đăng nhập trước khi đăng ký lại.",
+                    "Đăng ký quá thời gian chờ",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (HttpRequestException)
+            {
+                MessageBox.Show(
+                    "Không kết nối được máy chủ. Kiểm tra Apache, MySQL trong Laragon " +
+                    "và địa chỉ API.\n\nAPI: " + RetailApi.Http.BaseAddress,
+                    "Lỗi kết nối",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {

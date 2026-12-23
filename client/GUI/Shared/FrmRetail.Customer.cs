@@ -11,10 +11,8 @@ namespace RetailClient.GUI.Shared
 {
     internal sealed partial class FrmRetail
     {
-        private RetailList _store;
         private RetailList _cartPage;
         private RetailList _orders;
-        private ComboBox _storeCategories;
         private ComboBox _orderStatuses;
         private TextBox _customerFilter;
         private TabPage _profileTab;
@@ -41,18 +39,7 @@ namespace RetailClient.GUI.Shared
 
         private void BuildCustomerTabs()
         {
-            _store = new RetailList("Cửa hàng", "Mã", "Sản phẩm", "Giá", "Tồn kho");
-            _store.AddSearch(RefreshTab);
-            _storeCategories = RetailControls.Choices();
-            _storeCategories.Items.Add(new Choice("", "Tất cả danh mục"));
-            _storeCategories.SelectedIndex = 0;
-            _storeCategories.SelectionChangeCommitted += (sender, e) => { _store.Page = 1; RefreshTab(); };
-            _store.Actions.Controls.Add(_storeCategories);
-            RetailControls.Button(_store.Actions, "Xem chi tiết", ShowProduct);
-            RetailControls.Button(_store.Actions, "Thêm vào giỏ", AddToCart);
-            _store.Grid.CellDoubleClick += (sender, e) => { if (e.RowIndex >= 0) ShowProduct(); };
-            _store.AddPager(RefreshTab);
-            AddTab(_store.Tab, LoadStore);
+            BuildStoreTab();
 
             _cartPage = new RetailList("Giỏ hàng", "Mã", "Sản phẩm", "Đơn giá", "Số lượng", "Thành tiền");
             RetailControls.Button(_cartPage.Actions, "Đổi số lượng", EditQuantity);
@@ -65,70 +52,6 @@ namespace RetailClient.GUI.Shared
 
             BuildOrderTab();
             BuildProfileTab();
-        }
-
-        private async Task LoadStore()
-        {
-            var category = Picked(_storeCategories);
-            var categories = await RetailApi.Get("categories");
-            _storeCategories.Items.Clear();
-            _storeCategories.Items.Add(new Choice("", "Tất cả danh mục"));
-            foreach (var row in Rows(categories["categories"]))
-                _storeCategories.Items.Add(new Choice((string)row["slug"], (string)row["name"]));
-            Select(_storeCategories, category);
-            var result = await RetailApi.Get("products?per_page=25&page=" + _store.Page +
-                "&search=" + RetailApi.Query(_store.SearchBox.Text.Trim()) +
-                "&category=" + RetailApi.Query(Picked(_storeCategories)));
-            _store.SetRows(Rows(result["products"]), row => new object[]
-            {
-                (int)row["id"], (string)row["name"], Amount(row["price"]), (string)row["stock"] ?? "–"
-            });
-            _store.SetPageCount((int)result["pagination"]["total_pages"]);
-        }
-
-        private void ShowProduct()
-        {
-            var selected = _store.Selected;
-            if (selected == null)
-                return;
-            Run(async () =>
-            {
-                var response = await RetailApi.Get("products/" + (int)selected["id"]);
-                var product = response["product"];
-                using (var detail = new Form { Text = (string)product["name"], Width = 580, Height = 410,
-                    StartPosition = FormStartPosition.CenterParent })
-                {
-                    var info = RetailControls.TextField(
-                        (string)product["name"] + "\r\nGiá: " + Amount(product["price"]) +
-                        "\r\nTồn kho: " + ((string)product["stock"] ?? "–") + "\r\n\r\n" +
-                        ((string)product["description"] ?? ""), multiline: true);
-                    info.Dock = DockStyle.Fill;
-                    info.ReadOnly = true;
-                    var commands = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38 };
-                    var add = RetailControls.Button(commands, "Thêm vào giỏ", () => detail.DialogResult = DialogResult.OK);
-                    add.Enabled = (bool?)product["can_order"] == true;
-                    RetailControls.Button(commands, "Đóng", detail.Close);
-                    detail.Controls.Add(info);
-                    var url = (string)product["image_url"];
-                    if (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-                        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                    {
-                        var picture = new PictureBox { Dock = DockStyle.Right, Width = 210,
-                            SizeMode = PictureBoxSizeMode.Zoom };
-                        detail.Controls.Add(picture);
-                        picture.LoadAsync(uri.AbsoluteUri);
-                    }
-                    detail.Controls.Add(commands);
-                    if (detail.ShowDialog(this) == DialogResult.OK)
-                        PutInCart(product);
-                }
-            });
-        }
-
-        private void AddToCart()
-        {
-            if (_store.Selected != null)
-                PutInCart(_store.Selected);
         }
 
         private void PutInCart(JToken product)
@@ -145,6 +68,7 @@ namespace RetailClient.GUI.Shared
             }
             _cart[id] = new CartItem { Name = (string)product["name"], Quantity = qty,
                 Price = RetailApi.Money(product["price"]) };
+            UpdateCustomerNavigation();
             _status.Text = "Đã thêm vào giỏ";
         }
 
@@ -169,6 +93,7 @@ namespace RetailClient.GUI.Shared
                 (RetailApi.Money(row["price"]) * (int)row["quantity"]).ToString("#,0.##")
             });
             _cartTotal.Text = "Tạm tính " + CartTotal().ToString("#,0.##");
+            UpdateCustomerNavigation();
         }
 
         private decimal CartTotal()

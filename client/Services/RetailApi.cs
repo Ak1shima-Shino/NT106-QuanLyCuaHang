@@ -33,7 +33,8 @@ namespace RetailClient.Services
         {
             BaseAddress = new Uri((Environment.GetEnvironmentVariable("RETAIL_API_URL")
                 ?? ConfigurationManager.AppSettings["RetailApiUrl"]).TrimEnd('/') + "/"),
-            Timeout = TimeSpan.FromSeconds(15)
+            // WordPress on Laragon can take longer to respond on its first request.
+            Timeout = TimeSpan.FromSeconds(60)
         };
 
         internal static Task<JObject> Get(string route)
