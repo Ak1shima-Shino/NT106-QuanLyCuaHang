@@ -35,30 +35,46 @@ namespace RetailClient.GUI.Shared
             if (!_staff && !roles.Contains("retail_customer"))
                 throw new InvalidOperationException("Tài khoản chưa được cấp vai trò cho cửa hàng.");
 
+            SuspendLayout();
             Text = "Quản lý cửa hàng – " + SessionManager.CurrentUser.Username;
             Width = 1080;
             Height = 675;
             MinimumSize = new System.Drawing.Size(750, 450);
             StartPosition = FormStartPosition.CenterScreen;
-            var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36 };
-            RetailControls.Button(top, "Đăng xuất", () => Run(async () =>
+            void Logout() => Run(async () =>
             {
                 if (!ConfirmLeaving())
                     return;
                 await new AuthService().LogoutAsync(_token);
                 _allowClose = true;
                 Close();
-            }));
+            });
             var statusBar = new StatusStrip();
             statusBar.Items.AddRange(new ToolStripItem[] { _status, _socketStatus, _notice });
+
+            Control top;
+            if (_staff)
+            {
+                var staffBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36 };
+                RetailControls.Button(staffBar, "Đăng xuất", Logout);
+                top = staffBar;
+                BuildStaffTabs();
+            }
+            else
+            {
+                BuildCustomerTabs();
+                top = BuildCustomerNavigation(Logout);
+                statusBar.BackColor = StoreBackground;
+                statusBar.ForeColor = StoreMuted;
+            }
             Controls.AddRange(new Control[] { _tabs, top, statusBar });
 
-            if (_staff)
-                BuildStaffTabs();
-            else
-                BuildCustomerTabs();
-
-            _tabs.SelectedIndexChanged += (sender, e) => RefreshTab();
+            _tabs.SelectedIndexChanged += (sender, e) =>
+            {
+                if (!_staff)
+                    UpdateCustomerNavigation();
+                RefreshTab();
+            };
             FormClosing += (sender, e) => e.Cancel = !_allowClose && !ConfirmLeaving();
             FormClosed += (sender, e) => _closing.Cancel();
             Shown += async (sender, e) =>
@@ -68,6 +84,9 @@ namespace RetailClient.GUI.Shared
                 await StoreSocket.WatchAsync(_token, SocketConnected, SocketChanged, SessionExpired, stopping);
                 _closing.Dispose();
             };
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(true);
         }
 
         private void AddTab(TabPage tab, Func<Task> load)
@@ -93,7 +112,7 @@ namespace RetailClient.GUI.Shared
             try
             {
                 await action();
-                if (!IsDisposed)
+                if (!IsDisposed && _status.Text == "Đang xử lý…")
                     _status.Text = "Sẵn sàng";
             }
             catch (UnauthorizedAccessException)
@@ -142,7 +161,7 @@ namespace RetailClient.GUI.Shared
             else if (types.Contains("order_updated"))
                 _notice.Text = "Đơn hàng vừa cập nhật lúc " + DateTime.Now.ToString("HH:mm:ss");
             var tab = _tabs.SelectedTab;
-            if (tab == _store?.Tab || tab == _products?.Tab || tab == _stock?.Tab ||
+            if (tab == _storeTab || tab == _products?.Tab || tab == _stock?.Tab ||
                 tab == _dashboardTab || ((tab == _orders?.Tab) && types.Contains("order_")))
                 QueueRefresh();
         }

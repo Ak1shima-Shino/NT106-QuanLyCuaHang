@@ -14,7 +14,7 @@ function retail_product_row($product)
         'can_order' => $product->is_type('simple') && $product->managing_stock()
             && $product->is_in_stock() && $product->get_stock_quantity() > 0 && $product->get_price() !== '',
         'status' => $product->get_status(),
-        'image_url' => $image_id ? (wp_get_attachment_image_url($image_id, 'medium') ?: '') : '',
+        'image_url' => $image_id ? (wp_get_attachment_image_url($image_id, 'medium_large') ?: '') : '',
     ];
 }
 
