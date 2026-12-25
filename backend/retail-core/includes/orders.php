@@ -324,6 +324,7 @@ function retail_dashboard($request)
 
     $page = 1;
     $revenue = [];
+    $daily = [];
     do {
         $result = wc_get_orders([
             'created_via' => RETAIL_ORDER_SOURCE,
@@ -335,7 +336,13 @@ function retail_dashboard($request)
         ]);
         foreach ($result->orders as $order) {
             $currency = $order->get_currency();
-            $revenue[$currency] = ($revenue[$currency] ?? 0) + (int) wc_add_number_precision($order->get_total());
+            $amount = (int) wc_add_number_precision($order->get_total());
+            $revenue[$currency] = ($revenue[$currency] ?? 0) + $amount;
+            $completed = $order->get_date_completed();
+            if ($completed) {
+                $day = (clone $completed)->setTimezone($zone)->format('Y-m-d');
+                $daily[$day][$currency] = ($daily[$day][$currency] ?? 0) + $amount;
+            }
         }
         $page++;
     } while ($page <= $result->max_num_pages);
@@ -343,6 +350,14 @@ function retail_dashboard($request)
     $money = [];
     foreach ($revenue as $currency => $total) {
         $money[] = ['currency' => $currency, 'total' => wc_remove_number_precision($total)];
+    }
+
+    $series = [];
+    ksort($daily);
+    foreach ($daily as $day => $amounts) {
+        foreach ($amounts as $currency => $amount) {
+            $series[] = ['date' => $day, 'currency' => $currency, 'total' => wc_remove_number_precision($amount)];
+        }
     }
 
     $low = [];
@@ -363,6 +378,7 @@ function retail_dashboard($request)
         'order_count' => array_sum($counts),
         'counts' => $counts,
         'revenue' => $money,
+        'daily_revenue' => $series,
         'low_stock' => $low,
     ]);
 }

@@ -6,11 +6,11 @@ using System.Windows.Forms;
 
 namespace RetailClient.GUI.Shared
 {
-    public partial class FrmAuthSession : Form
+    public partial class FrmSessionInfo : Form
     {
         private bool _returningToLogin = false;
 
-        public FrmAuthSession()
+        public FrmSessionInfo()
         {
             InitializeComponent();
             LoadUser();
@@ -105,7 +105,7 @@ namespace RetailClient.GUI.Shared
             }
         }
 
-        private void FrmAuthSession_FormClosed(object sender, FormClosedEventArgs e)
+        private void FrmSessionInfo_FormClosed(object sender, FormClosedEventArgs e)
         {
             if (!_returningToLogin)
             {

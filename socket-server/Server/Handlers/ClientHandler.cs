@@ -13,6 +13,7 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
         var endpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
         using var connection = new ClientConnection(client, options.MaxMessageBytes);
         var authenticated = false;
+        var healthCheck = false;
         try
         {
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
@@ -23,6 +24,12 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
                     return;
 
                 var message = Parse(line);
+                if (message.Type == "health")
+                {
+                    healthCheck = true;
+                    await connection.SendAsync(new("health", true, "ok", "Ready."), timeout.Token);
+                    return;
+                }
                 if (message.Type is not ("auth" or "watch"))
                 {
                     await connection.SendAsync(new("auth_result", false,
@@ -103,7 +110,8 @@ public sealed class ClientHandler(WordPressAuthService authService, ServerOption
         }
         finally
         {
-            Console.WriteLine($"[{DateTimeOffset.Now:O}] {endpoint}: disconnected");
+            if (!healthCheck)
+                Console.WriteLine($"[{DateTimeOffset.Now:O}] {endpoint}: disconnected");
         }
     }
 

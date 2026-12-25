@@ -26,6 +26,8 @@ namespace RetailClient.GUI.Auth
         public FrmLogin()
         {
             InitializeComponent();
+            AuthLayout.Build(this, "Chào mừng trở lại", "Đăng nhập để tiếp tục cùng Retail.", btnLogin, "Đăng nhập",
+                lnkRegister, lnkForgotPassword, ("Tên đăng nhập", txtUsername), ("Mật khẩu", txtPassword));
         }
 
         private void label1_Click(object sender, EventArgs e)
@@ -39,9 +41,7 @@ namespace RetailClient.GUI.Auth
             if (string.IsNullOrWhiteSpace(txtUsername.Text) ||
                 string.IsNullOrWhiteSpace(txtPassword.Text))
             {
-                MessageBox.Show(
-                    "Vui lòng nhập tên đăng nhập và mật khẩu."
-                );
+                AuthLayout.Error(this, "Nhập tên đăng nhập và mật khẩu.");
                 return;
             }
 
@@ -71,7 +71,7 @@ namespace RetailClient.GUI.Auth
                 Hide();
                 try
                 {
-                    using (var store = new FrmRetail())
+                    using (var store = new FrmMain())
                         store.ShowDialog();
                 }
                 finally

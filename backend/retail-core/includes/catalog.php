@@ -9,6 +9,7 @@ function retail_product_row($product)
         'id' => $product->get_id(),
         'name' => $product->get_name(),
         'price' => $product->get_price(),
+        'currency' => get_woocommerce_currency(),
         'stock_status' => $product->get_stock_status(),
         'stock' => $product->managing_stock() ? max(0, (int) $product->get_stock_quantity()) : null,
         'can_order' => $product->is_type('simple') && $product->managing_stock()

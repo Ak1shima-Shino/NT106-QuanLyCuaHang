@@ -13,6 +13,9 @@ namespace RetailClient.GUI.Auth
         public FrmResetPassword()
         {
             InitializeComponent();
+            AuthLayout.Build(this, "Đặt lại mật khẩu", "Nhập mã trong email và chọn mật khẩu mới.", btnResetPassword,
+                "Đổi mật khẩu", lnkLogin, null, ("Tên đăng nhập", txtUsername), ("Mã đặt lại", txtResetKey),
+                ("Mật khẩu mới", txtNewPassword), ("Nhập lại mật khẩu", txtConfirmPassword));
         }
 
         private async void btnResetPassword_Click(
@@ -30,31 +33,19 @@ namespace RetailClient.GUI.Auth
                 string.IsNullOrWhiteSpace(newPassword) ||
                 string.IsNullOrWhiteSpace(confirmPassword))
             {
-                MessageBox.Show(
-                    "Vui lòng nhập đầy đủ thông tin.",
-                    "Thiếu thông tin",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Vui lòng nhập đầy đủ thông tin.");
                 return;
             }
 
             if (System.Text.Encoding.UTF8.GetByteCount(newPassword) < 8)
             {
-                MessageBox.Show(
-                    "Mật khẩu mới phải có ít nhất 8 byte UTF-8.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Mật khẩu mới phải có ít nhất 8 byte UTF-8.");
                 return;
             }
 
             if (newPassword != confirmPassword)
             {
-                MessageBox.Show(
-                    "Xác nhận mật khẩu không trùng khớp.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Xác nhận mật khẩu không trùng khớp.");
                 return;
             }
 

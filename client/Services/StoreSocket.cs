@@ -96,10 +96,16 @@ namespace RetailClient.Services
         {
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping))
             {
-                if (await Task.WhenAny(operation, Task.Delay(12000, timeout.Token)) != operation)
+                bool interrupted = await Task.WhenAny(operation, Task.Delay(12000, timeout.Token)) != operation;
+                if (interrupted)
                     client.Close();
                 timeout.Cancel();
-                await operation;
+                try { await operation; }
+                catch (NullReferenceException ex) when (interrupted || stopping.IsCancellationRequested)
+                {
+                    // .NET Framework EndConnect can dereference a socket closed by the cancellation callback.
+                    throw new IOException("Kết nối đã đóng trong khi chờ máy chủ.", ex);
+                }
             }
         }
     }

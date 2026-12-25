@@ -10,11 +10,15 @@ using System.Windows.Forms;
 
 namespace RetailClient.GUI.Shared
 {
-    internal sealed partial class FrmRetail : Form
+    internal sealed partial class FrmMain : Form
     {
         private readonly TabControl _tabs = new TabControl { Dock = DockStyle.Fill };
         private readonly ToolStripStatusLabel _status = new ToolStripStatusLabel();
         private readonly ToolStripStatusLabel _notice = new ToolStripStatusLabel();
+        private readonly ToolStripProgressBar _progress = new ToolStripProgressBar
+        {
+            Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 26, Width = 74, Visible = false
+        };
         private readonly ToolStripStatusLabel _socketStatus = new ToolStripStatusLabel("Đang kết nối Socket");
         private readonly Dictionary<TabPage, Func<Task>> _loads = new Dictionary<TabPage, Func<Task>>();
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
@@ -27,7 +31,7 @@ namespace RetailClient.GUI.Shared
         private bool _staff;
         private bool _manager;
 
-        internal FrmRetail()
+        internal FrmMain()
         {
             var roles = SessionManager.CurrentUser.Roles ?? new List<string>();
             _manager = roles.Contains("retail_manager");
@@ -37,9 +41,12 @@ namespace RetailClient.GUI.Shared
 
             SuspendLayout();
             Text = "Quản lý cửa hàng – " + SessionManager.CurrentUser.Username;
-            Width = 1080;
-            Height = 675;
-            MinimumSize = new System.Drawing.Size(750, 450);
+            Font = Ui.Body;
+            BackColor = Ui.Paper;
+            ForeColor = Ui.Ink;
+            Width = 1220;
+            Height = 765;
+            MinimumSize = new System.Drawing.Size(820, 520);
             StartPosition = FormStartPosition.CenterScreen;
             void Logout() => Run(async () =>
             {
@@ -49,16 +56,23 @@ namespace RetailClient.GUI.Shared
                 _allowClose = true;
                 Close();
             });
-            var statusBar = new StatusStrip();
-            statusBar.Items.AddRange(new ToolStripItem[] { _status, _socketStatus, _notice });
+            var statusBar = new StatusStrip { BackColor = Ui.Paper, ForeColor = Ui.Muted, Font = Ui.Small, SizingGrip = false };
+            _status.Margin = new Padding(20, 4, 20, 5);
+            _notice.Spring = true;
+            _notice.ForeColor = Ui.Teal;
+            _socketStatus.Margin = new Padding(14, 4, 20, 5);
+            _tabs.Appearance = TabAppearance.FlatButtons;
+            _tabs.SizeMode = TabSizeMode.Fixed;
+            _tabs.ItemSize = new System.Drawing.Size(0, 1);
+            _tabs.TabStop = false;
+            statusBar.Items.AddRange(new ToolStripItem[] { _status, _progress, _socketStatus, _notice });
 
             Control top;
             if (_staff)
             {
-                var staffBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36 };
-                RetailControls.Button(staffBar, "Đăng xuất", Logout);
-                top = staffBar;
                 BuildStaffTabs();
+                top = StaffSidebar(Logout);
+                Controls.Add(StaffHeader());
             }
             else
             {
@@ -68,17 +82,25 @@ namespace RetailClient.GUI.Shared
                 statusBar.ForeColor = StoreMuted;
             }
             Controls.AddRange(new Control[] { _tabs, top, statusBar });
+            _tabs.BringToFront();
+            if (_manager)
+            {
+                _tabs.SelectedTab = _dashboardTab;
+                UpdateSidebar();
+            }
 
             _tabs.SelectedIndexChanged += (sender, e) =>
             {
-                if (!_staff)
-                    UpdateCustomerNavigation();
-                RefreshTab();
+                if (!_staff) UpdateCustomerNavigation();
+                else UpdateSidebar();
+                QueueRefresh();
             };
             FormClosing += (sender, e) => e.Cancel = !_allowClose && !ConfirmLeaving();
             FormClosed += (sender, e) => _closing.Cancel();
             Shown += async (sender, e) =>
             {
+                if (_staff) UpdateSidebar();
+                else UpdateCustomerNavigation();
                 RefreshTab();
                 var stopping = _closing.Token;
                 await StoreSocket.WatchAsync(_token, SocketConnected, SocketChanged, SessionExpired, stopping);
@@ -108,6 +130,7 @@ namespace RetailClient.GUI.Shared
             _busy = true;
             _refreshPending = false;
             _tabs.Enabled = false;
+            _progress.Visible = true;
             _status.Text = "Đang xử lý…";
             try
             {
@@ -133,6 +156,7 @@ namespace RetailClient.GUI.Shared
                 if (!IsDisposed && !Disposing)
                 {
                     _tabs.Enabled = true;
+                    _progress.Visible = false;
                     if (_refreshPending)
                     {
                         _refreshPending = false;
@@ -147,6 +171,7 @@ namespace RetailClient.GUI.Shared
             if (IsDisposed || Disposing)
                 return;
             _socketStatus.Text = connected ? "Socket đã kết nối" : "Socket gián đoạn, đang thử nối lại";
+            _socketStatus.ForeColor = connected ? Ui.Teal : Ui.Rust;
             if (connected && !_realtimeConnected && _tabs.SelectedTab != _profileTab)
                 QueueRefresh();
             _realtimeConnected = connected;
@@ -157,9 +182,9 @@ namespace RetailClient.GUI.Shared
             if (IsDisposed || Disposing)
                 return;
             if (types.Contains("order_created") && _staff)
-                _notice.Text = "Có đơn mới lúc " + DateTime.Now.ToString("HH:mm:ss");
+                Notify("Có đơn mới lúc " + DateTime.Now.ToString("HH:mm:ss"));
             else if (types.Contains("order_updated"))
-                _notice.Text = "Đơn hàng vừa cập nhật lúc " + DateTime.Now.ToString("HH:mm:ss");
+                Notify("Đơn hàng vừa cập nhật lúc " + DateTime.Now.ToString("HH:mm:ss"));
             var tab = _tabs.SelectedTab;
             if (tab == _storeTab || tab == _products?.Tab || tab == _stock?.Tab ||
                 tab == _dashboardTab || ((tab == _orders?.Tab) && types.Contains("order_")))

@@ -2,6 +2,10 @@
 
 Đồ án NT106 - Ứng dụng quản lý cửa hàng
 
+Xem [ảnh giao diện WinForms theo vai trò](docs/ui/README.md) và [hướng dẫn mô phỏng kết nối TCP](load-balancer/README.md).
+
+Để hiện đơn vị tiền và biểu đồ theo ngày, cập nhật hai file `includes/catalog.php` và `includes/orders.php` trong bản plugin Retail Core đang chạy từ `backend/retail-core/`. API trả thêm `currency` cho sản phẩm và `daily_revenue` cho màn hình tổng quan. Biểu đồ dùng ngày hoàn thành đơn theo giờ Việt Nam, còn số lượng và trạng thái đơn dùng ngày tạo. Các đồng tiền được thống kê riêng. Không cần thay đổi schema.
+
 ## Cấu trúc thư mục
 
 ```text
@@ -9,8 +13,8 @@ NT106-QuanLyCuaHang/
 ├── client/                          # Ứng dụng C# WinForms
 │   ├── GUI/                         # Giao diện
 │   │   ├── Auth/                    # Đăng nhập, đăng ký
-│   │   ├── FrontOffice/             # Giao diện Khách hàng
-│   │   ├── BackOffice/              # Giao diện Nhân viên/Quản lý
+│   │   ├── Customer/                # Cửa hàng, giỏ hàng và hồ sơ khách hàng
+│   │   ├── Staff/                   # Giao diện Nhân viên/Quản lý
 │   │   └── Shared/                  # Thành phần dùng chung
 │   ├── DTO/                         # Class nhận/gửi JSON
 │   ├── Services/                    # Gọi REST API và TCP Server
@@ -28,6 +32,7 @@ NT106-QuanLyCuaHang/
 │           ├── middlewares/        # Auth, phân quyền
 │           └── helpers/            # Hàm PHP dùng chung
 │
+├── load-balancer/                   # Proxy TCP, dashboard và kiểm thử nhiều server
 ├── socket-server/                   # C# TCP Server
 │   └── Server/
 │       ├── Clients/                # Quản lý client kết nối
@@ -52,6 +57,48 @@ NT106-QuanLyCuaHang/
 └── README.md
 ```
 
+## Tìm file giao diện
+
+Tên form dùng quy ước `Frm` + chức năng bằng tiếng Anh, ví dụ `FrmLogin` là
+màn đăng nhập, `FrmSessionInfo` là thông tin phiên đăng nhập. File `.Designer.cs`
+và `.resx` đi kèm giữ cùng tên với form để Visual Studio nhận đúng bộ file.
+
+Màn chính tên là `FrmMain`. Các file `FrmMain.<ChucNang>.cs` là các phần
+`partial` của cùng màn chính, được chia theo chức năng. Chúng cùng dùng namespace
+`RetailClient.GUI.Shared` để chia sẻ trạng thái và xử lý sự kiện. Giao diện trong
+các file này được tạo bằng code, nên không có `.Designer.cs` riêng.
+
+Các đường dẫn dưới đây tính từ `client/GUI/`:
+
+| File | Chức năng |
+|---|---|
+| `Auth/FrmLogin.cs` | Đăng nhập |
+| `Auth/FrmRegister.cs` | Đăng ký |
+| `Auth/FrmForgotPassword.cs` | Quên mật khẩu |
+| `Auth/FrmResetPassword.cs` | Đặt lại mật khẩu |
+| `Shared/FrmMain.cs` | Khởi tạo màn chính, phân quyền, kết nối Socket và phiên đăng nhập |
+| `Customer/FrmMain.CustomerNavigation.cs` | Tạo các tab và thanh điều hướng khách hàng |
+| `Customer/FrmMain.ProductList.cs` | Danh sách, tìm kiếm và phân trang sản phẩm |
+| `Customer/FrmMain.ProductDetail.cs` | Cửa sổ chi tiết sản phẩm (`ShowProduct`) |
+| `Customer/FrmMain.Cart.cs` | Giỏ hàng và đặt hàng COD |
+| `Customer/FrmMain.Profile.cs` | Tab Tài khoản của khách hàng |
+| `Customer/FrmMain.StoreAppearance.cs` | Màu sắc, font, nút và ảnh cho giao diện cửa hàng của khách hàng |
+| `Staff/FrmMain.StaffNavigation.cs` | Tạo các tab nhân viên và quản lý |
+| `Staff/FrmMain.ProductManagement.cs` | Thêm, sửa sản phẩm và tải ảnh |
+| `Staff/FrmMain.CategoryManagement.cs` | Quản lý danh mục |
+| `Staff/FrmMain.Inventory.cs` | Nhập kho, điều chỉnh tồn và lịch sử kho |
+| `Staff/FrmMain.Customers.cs` | Xem đơn của khách hàng |
+| `Staff/FrmMain.Employees.cs` | Tạo, khóa và mở khóa nhân viên |
+| `Staff/FrmMain.PeopleList.cs` | Tải danh sách khách hàng và nhân viên |
+| `Staff/FrmMain.Dashboard.cs` | Thống kê đơn hàng, doanh thu và hàng sắp hết |
+| `Shared/FrmMain.Orders.cs` | Tab Đơn của tôi cho khách hàng, tab Quản lý đơn cho nhân viên và quản lý |
+| `Shared/RetailControls.cs` | Các hàm tạo control và hộp thoại dùng chung |
+| `Shared/RetailList.cs` | Bảng danh sách có tìm kiếm và phân trang |
+| `Shared/FrmSessionInfo.cs` | Form thông tin phiên đăng nhập |
+| `Shared/FrmEmpty.cs` | Form mẫu trống, trước đây là `Form1`, chưa được sử dụng |
+
+Ảnh banner cửa hàng nằm ở `Customer/Assets/store-hero.png`.
+
 ## Chạy module 1–7 trên máy local
 
 1. Trong thư mục `backend/retail-core`, chạy `composer install`. Đưa thư mục `retail-core` kèm `vendor` vào `wp-content/plugins` của WordPress. Bật WooCommerce và Retail Core. Giữ cấu hình `RETAIL_JWT_SECRET` hiện có hoặc khai báo một khóa riêng tối thiểu 32 ký tự trong `wp-config.php`.
@@ -61,6 +108,12 @@ NT106-QuanLyCuaHang/
 
 ```powershell
 dotnet run --project socket-server/Server/Server.csproj
+```
+
+Để chạy **ba Socket Server có cân bằng tải** trên Windows, dùng lệnh sau thay cho lệnh chạy một server ở trên. Hai chế độ dùng chung cổng `9001`. Đóng dashboard để dừng cụm. Xem [hướng dẫn TCP Load Balancer](load-balancer/README.md).
+
+```powershell
+.\load-balancer\start.ps1
 ```
 
 Mở PowerShell thứ hai và chạy các lệnh sau.

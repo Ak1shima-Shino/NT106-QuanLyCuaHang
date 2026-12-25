@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail NT106 · Giao diện WinForms</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 "Segoe UI",sans-serif;color:#142b3c;display:flex;background:#edf2f5}
+nav{width:248px;padding:24px 16px;background:#102537;color:white;height:100vh;overflow:auto;flex-shrink:0}
+strong{font-size:22px;padding:10px;color:#83e3ca}h2{margin:20px 10px 6px;font-size:12px;text-transform:uppercase;color:#a6bacb;letter-spacing:1.3px}
+button{border:0;font:inherit;color:inherit;background:transparent;text-align:left;cursor:pointer;border-radius:8px;padding:8px 12px;width:100%}
+button:hover{background:#264660}button[aria-current=true]{background:#007661}main{flex:1;min-width:0;padding:24px 3vw}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px}h1{font-weight:600;margin:0;font-size:26px}a{color:#00705e;font-weight:600}
+p{color:#506378;margin:8px 0 22px}figure{display:grid;place-items:center;margin:0;min-height:68vh}
+img{max-width:100%;max-height:calc(100vh - 154px);border-radius:8px;box-shadow:0 14px 45px #1233}
+@media(max-width:770px){body{display:block}nav{height:auto;white-space:nowrap;overflow-x:auto;width:100%;padding:10px}nav *{display:inline-block;width:auto}h1{font-size:18px}figure{min-height:0}}
+</style>
+<nav aria-label="Danh sách màn hình"><strong>Retail · NT106</strong>
+<h2>Tài khoản</h2><button data-file="FrmLogin.png" data-group="Tài khoản">Đăng nhập</button>
+<button data-file="FrmRegister.png" data-group="Tài khoản">Tạo tài khoản</button>
+<button data-file="FrmForgotPassword.png" data-group="Tài khoản">Quên mật khẩu</button>
+<button data-file="FrmResetPassword.png" data-group="Tài khoản">Đặt lại mật khẩu</button>
+<h2>Khách hàng</h2><button data-file="customer0.png" data-group="Khách hàng">Cửa hàng</button>
+<button data-file="ShowProduct.png" data-group="Khách hàng">Chi tiết sản phẩm</button>
+<button data-file="CartAfterBuy.png" data-group="Khách hàng">Giỏ hàng</button>
+<button data-file="customer2.png" data-group="Khách hàng">Đơn của tôi</button>
+<button data-file="ShowOrder.png" data-group="Khách hàng">Chi tiết đơn</button>
+<button data-file="customer3.png" data-group="Khách hàng">Hồ sơ</button>
+<h2>Nhân viên</h2><button data-file="staff0.png" data-group="Nhân viên">Sản phẩm</button>
+<button data-file="EditProduct.png" data-group="Nhân viên">Thêm sản phẩm</button>
+<button data-file="staff1.png" data-group="Nhân viên">Danh mục</button>
+<button data-file="staff2.png" data-group="Nhân viên">Kho hàng</button>
+<button data-file="staff3.png" data-group="Nhân viên">Khách hàng</button>
+<button data-file="staff4.png" data-group="Nhân viên">Đơn hàng</button>
+<h2>Quản lý</h2><button data-file="manager6.png" data-group="Quản lý">Tổng quan</button>
+<button data-file="manager5.png" data-group="Quản lý">Nhân viên</button>
+<h2>TCP</h2><button data-file="tcp-dark.png" data-group="TCP">Mô phỏng TCP</button>
+<button data-file="tcp-light.png" data-group="TCP">Giao diện sáng</button>
+</nav>
+<main><header><h1></h1><a target="_blank" rel="noopener">Xem ảnh gốc</a></header>
+<p>Ảnh chụp ứng dụng với dữ liệu thử nghiệm. Dùng phím ← và → để chuyển màn hình.</p>
+<figure><img alt=""></figure></main>
+<script>
+const items=[...document.querySelectorAll("button")], image=document.querySelector("img");
+let current=0;
+function openView(index){
+ current=(index+items.length)%items.length;
+ const item=items[current];
+ items.forEach(b=>b.setAttribute("aria-current",b===item));
+ document.querySelector("h1").textContent=item.dataset.group+"  /  "+item.textContent;
+ image.alt=item.textContent;
+ image.src=document.querySelector("a").href=item.dataset.file;
+ item.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+items.forEach((b,i)=>b.onclick=()=>openView(i));
+document.onkeydown=e=>{if(e.key==="ArrowRight")openView(current+1);if(e.key==="ArrowLeft")openView(current-1)};
+openView(0);
+</script>
+</html>
