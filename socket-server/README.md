@@ -81,7 +81,9 @@ LF (`\n`); nhận cả CRLF (`\r\n`). Tên trường và `type` phân biệt hoa
 thể chia/gộp dữ liệu giữa các lần đọc, server đã xử lý việc này. Không gửi JSON có
 định dạng nhiều dòng. Token không kèm tiền tố `Bearer`.
 
-Message đầu tiên bắt buộc:
+Khi chạy [TCP Load Balancer](../load-balancer/README.md), gói kiểm tra riêng `{"type":"health"}` nhận phản hồi `type: health`, `success: true` rồi server đóng kết nối. Gói này không tạo phiên, không trả dữ liệu cửa hàng và không gọi WordPress.
+
+Message đầu tiên cho luồng kiểm tra quyền nhân viên:
 
 ```json
 {"type":"auth","token":"<access_token>"}

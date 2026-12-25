@@ -14,6 +14,8 @@ namespace RetailClient.GUI.Auth
         public FrmForgotPassword()
         {
             InitializeComponent();
+            AuthLayout.Build(this, "Quên mật khẩu?", "Nhập email để nhận mã đặt lại mật khẩu.", btnSendReset,
+                "Gửi yêu cầu", lnkLogin, lnkHaveCode, ("Email", txtEmail));
         }
 
         private async void btnSendReset_Click(
@@ -24,22 +26,14 @@ namespace RetailClient.GUI.Auth
 
             if (string.IsNullOrWhiteSpace(email))
             {
-                MessageBox.Show(
-                    "Vui lòng nhập địa chỉ email.",
-                    "Thiếu thông tin",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Vui lòng nhập địa chỉ email.");
                 return;
             }
 
             if (!Regex.IsMatch(email,
                 @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
             {
-                MessageBox.Show(
-                    "Địa chỉ email không hợp lệ.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Địa chỉ email không hợp lệ.");
                 return;
             }
 

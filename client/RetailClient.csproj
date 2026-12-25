@@ -13,6 +13,6 @@
     <Reference Include="System.Configuration" />
     <Reference Include="System.Net.Http" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <EmbeddedResource Include="GUI/FrontOffice/Assets/store-hero.png" LogicalName="RetailClient.StoreHero.png" />
+    <EmbeddedResource Include="GUI/Customer/Assets/store-hero.png" LogicalName="RetailClient.StoreHero.png" />
   </ItemGroup>
 </Project>

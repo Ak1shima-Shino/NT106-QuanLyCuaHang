@@ -1,6 +1,6 @@
 namespace RetailClient.GUI.Shared
 {
-    partial class FrmAuthSession
+    partial class FrmSessionInfo
     {
         /// <summary>
         /// Required designer variable.
@@ -87,7 +87,7 @@ namespace RetailClient.GUI.Shared
             this.btnLogout.UseVisualStyleBackColor = true;
             this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click);
             // 
-            // FrmAuthSession
+            // FrmSessionInfo
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
@@ -97,10 +97,10 @@ namespace RetailClient.GUI.Shared
             this.Controls.Add(this.lblRoles);
             this.Controls.Add(this.lblEmail);
             this.Controls.Add(this.lblUsername);
-            this.Name = "FrmAuthSession";
+            this.Name = "FrmSessionInfo";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Thông Tin Phiên Đăng Nhập";
-            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.FrmAuthSession_FormClosed);
+            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.FrmSessionInfo_FormClosed);
             this.ResumeLayout(false);
             this.PerformLayout();
 

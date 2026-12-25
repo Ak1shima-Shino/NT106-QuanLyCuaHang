@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Proxy/Proxy.csproj" />
+  <Project Path="Dashboard/Dashboard.csproj" />
+  <Project Path="../socket-server/Server/Server.csproj" />
+</Solution>

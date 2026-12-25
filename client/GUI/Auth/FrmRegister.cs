@@ -16,6 +16,9 @@ namespace RetailClient.GUI.Auth
         public FrmRegister()
         {
             InitializeComponent();
+            AuthLayout.Build(this, "Tạo tài khoản", "Đăng ký để mua sắm và theo dõi đơn hàng.", btnRegister, "Đăng ký",
+                lnkLogin, null, ("Tên đăng nhập", txtUsername), ("Email", txtEmail),
+                ("Mật khẩu", txtPassword), ("Nhập lại mật khẩu", txtConfirmPassword));
         }
 
         private async void btnRegister_Click(
@@ -33,11 +36,7 @@ namespace RetailClient.GUI.Auth
                 string.IsNullOrWhiteSpace(password) ||
                 string.IsNullOrWhiteSpace(confirm))
             {
-                MessageBox.Show(
-                    "Vui lòng nhập đầy đủ thông tin.",
-                    "Thiếu thông tin",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Vui lòng nhập đầy đủ thông tin.");
                 return;
             }
 
@@ -45,31 +44,19 @@ namespace RetailClient.GUI.Auth
             if (!Regex.IsMatch(email,
                 @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
             {
-                MessageBox.Show(
-                    "Địa chỉ email không hợp lệ.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Địa chỉ email không hợp lệ.");
                 return;
             }
 
             if (System.Text.Encoding.UTF8.GetByteCount(password) < 8)
             {
-                MessageBox.Show(
-                    "Mật khẩu phải có ít nhất 8 byte UTF-8.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Mật khẩu phải có ít nhất 8 byte UTF-8.");
                 return;
             }
 
             if (password != confirm)
             {
-                MessageBox.Show(
-                    "Xác nhận mật khẩu không trùng khớp.",
-                    "Lỗi",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                AuthLayout.Error(this, "Xác nhận mật khẩu không trùng khớp.");
                 return;
             }
 
