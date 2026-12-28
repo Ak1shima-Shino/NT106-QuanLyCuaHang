@@ -2,99 +2,107 @@
 
 Đồ án NT106 - Ứng dụng quản lý cửa hàng
 
-Xem [danh sách REST API](#rest-api), [ảnh giao diện WinForms theo vai trò](docs/ui/README.md) và [hướng dẫn mô phỏng kết nối TCP](load-balancer/README.md).
+Xem [bản đồ thư mục và file](#cấu-trúc-thư-mục), [danh sách REST API](#rest-api), [ảnh giao diện WinForms theo vai trò](docs/ui/README.md) và [hướng dẫn mô phỏng kết nối TCP](load-balancer/README.md).
 
 Để hiện đơn vị tiền và biểu đồ theo ngày, cập nhật hai file `includes/catalog.php` và `includes/orders.php` trong bản plugin Retail Core đang chạy từ `backend/retail-core/`. API trả thêm `currency` cho sản phẩm và `daily_revenue` cho màn hình tổng quan. Biểu đồ dùng ngày hoàn thành đơn theo giờ Việt Nam, còn số lượng và trạng thái đơn dùng ngày tạo. Các đồng tiền được thống kê riêng. Không cần thay đổi schema.
 
 ## Cấu trúc thư mục
 
-```text
-NT106-QuanLyCuaHang/
-├── client/                          # Ứng dụng C# WinForms
-│   ├── GUI/                         # Giao diện
-│   │   ├── Auth/                    # Đăng nhập, đăng ký
-│   │   ├── Customer/                # Cửa hàng, giỏ hàng và hồ sơ khách hàng
-│   │   ├── Staff/                   # Giao diện Nhân viên/Quản lý
-│   │   └── Shared/                  # Thành phần dùng chung
-│   ├── DTO/                         # Class nhận/gửi JSON
-│   ├── Services/                    # Gọi REST API và TCP Server
-│   └── Helpers/                     # Hàm tiện ích
-│
-├── backend/                         # Backend PHP / WordPress
-│   └── retail-core/
-│       ├── retail-core.php          # Tài khoản, phiên và tuyến công khai
-│       └── includes/
-│           ├── store.php            # Tuyến nghiệp vụ, phân quyền và sự kiện
-│           ├── catalog.php          # Sản phẩm, danh mục và tồn kho
-│           ├── orders.php           # Đơn COD, trạng thái đơn và dashboard
-│           ├── people.php           # Hồ sơ, khách hàng và nhân viên
-│           └── mail.php             # Gửi thư khôi phục mật khẩu
-│
-├── load-balancer/                   # Proxy TCP, dashboard và kiểm thử nhiều server
-├── socket-server/                   # C# TCP Server
-│   └── Server/
-│       ├── Clients/                # Quản lý client kết nối
-│       ├── Handlers/               # Xử lý message/event
-│       ├── Models/                 # Object message/event
-│       └── Services/               # Logic realtime
-│
-├── database/                        # Thiết kế cơ sở dữ liệu
-│   ├── ERD/                         # Sơ đồ ERD
-│   ├── schema.sql                   # Cấu trúc bảng
-│   ├── sample-data.sql              # Dữ liệu mẫu
-│   └── README.md
-│
-├── docs/                            # Tài liệu đồ án
-│   ├── architecture/                # Kiến trúc hệ thống
-│   ├── use-case/                    # Use Case
-│   ├── ui/                          # Mockup / ảnh giao diện
-│   └── diagrams/                    # File draw.io
-│
-├── .gitignore
-└── README.md
-```
+| Thư mục | Mở khi cần tìm |
+| --- | --- |
+| [`client/`](client/) | Màn hình WinForms, thao tác người dùng, request HTTP và kết nối TCP từ client. |
+| [`backend/retail-core/`](backend/retail-core/) | Tuyến REST, phân quyền và nghiệp vụ chạy trong WordPress. |
+| [`socket-server/`](socket-server/) | Xác thực kết nối TCP, đọc sự kiện từ WordPress và báo cho WinForms tải lại dữ liệu. |
+| [`load-balancer/`](load-balancer/) | Phân phối kết nối TCP đến nhiều Socket Server và quan sát trạng thái từng server. |
+| [`database/`](database/) | Thư mục dành cho tài liệu dữ liệu. Các file SQL trên nhánh này đang rỗng. Schema Retail Core nằm trong [`store.php`](backend/retail-core/includes/store.php). |
+| [`docs/`](docs/) | [Ảnh giao diện theo vai trò](docs/ui/README.md), [sơ đồ kiến trúc](docs/architecture/) và [hướng dẫn Xdebug](docs/xdebug-windows.md). |
+| [`.vscode/`](.vscode/) | [Cấu hình debug](.vscode/launch.json) cho VS Code. |
 
-## Tìm file giao diện
+**Cách lần nhanh từ màn hình.** Mở file trong `client/GUI/` theo tên chức năng, tìm lời gọi `RetailApi.Get` hoặc `RetailApi.Post`, dò đường dẫn trong [bảng REST API](#rest-api), rồi mở hàm PHP tương ứng ở `backend/retail-core/`.
 
-Tên form dùng quy ước `Frm` + chức năng bằng tiếng Anh, ví dụ `FrmLogin` là
-màn đăng nhập, `FrmSessionInfo` là thông tin phiên đăng nhập. File `.Designer.cs`
-và `.resx` đi kèm giữ cùng tên với form để Visual Studio nhận đúng bộ file.
+### WinForms
 
-Màn chính tên là `FrmMain`. Các file `FrmMain.<ChucNang>.cs` là các phần
-`partial` của cùng màn chính, được chia theo chức năng. Chúng cùng dùng namespace
-`RetailClient.GUI.Shared` để chia sẻ trạng thái và xử lý sự kiện. Giao diện trong
-các file này được tạo bằng code, nên không có `.Designer.cs` riêng.
+| File hoặc nhóm file | Chức năng |
+| --- | --- |
+| [`Program.cs`](client/Program.cs) | Điểm chạy của ứng dụng, mở `FrmLogin`. |
+| [`App.config`](client/App.config) | URL WordPress REST API, máy chủ TCP và cổng mặc định. |
+| [`RetailClient.csproj`](client/RetailClient.csproj), [`RetailClient.slnx`](client/RetailClient.slnx) | Cấu hình build WinForms .NET Framework 4.8 và solution dùng để mở dự án. |
+| [`Services/AuthService.cs`](client/Services/AuthService.cs) | Gọi API đăng ký, đăng nhập, lấy người dùng hiện tại, đăng xuất và khôi phục mật khẩu. |
+| [`Services/RetailApi.cs`](client/Services/RetailApi.cs) | Tạo HTTP client, ghép base URL, gắn Bearer token và gửi request JSON hoặc ảnh. |
+| [`Services/StoreSocket.cs`](client/Services/StoreSocket.cs) | Duy trì kết nối TCP theo dõi cập nhật và báo sự kiện cho màn chính. |
+| [`Helpers/SessionManager.cs`](client/Helpers/SessionManager.cs) | Lưu token, thông tin người dùng và thời hạn phiên trong ứng dụng. |
+| [`DTO/`](client/DTO/) | Kiểu dữ liệu gửi và nhận JSON. Các cặp `LoginRequest/LoginResponse` và `RegisterRequest/RegisterResponse` phục vụ đăng nhập, đăng ký. `MeResponse` và `UserDto` mô tả tài khoản. `ApiErrorResponse` và `MessageResponse` mô tả lỗi, thông báo. |
+| [`Properties/`](client/Properties/), [`app.manifest`](client/app.manifest) | Thông tin assembly, tài nguyên, thiết lập ứng dụng và khai báo chạy trên Windows. |
 
-Các đường dẫn dưới đây tính từ `client/GUI/`:
+### Tìm file giao diện
 
-| File | Chức năng |
-|---|---|
-| `Auth/FrmLogin.cs` | Đăng nhập |
-| `Auth/FrmRegister.cs` | Đăng ký |
-| `Auth/FrmForgotPassword.cs` | Quên mật khẩu |
-| `Auth/FrmResetPassword.cs` | Đặt lại mật khẩu |
-| `Shared/FrmMain.cs` | Khởi tạo màn chính, phân quyền, kết nối Socket và phiên đăng nhập |
-| `Customer/FrmMain.CustomerNavigation.cs` | Tạo các tab và thanh điều hướng khách hàng |
-| `Customer/FrmMain.ProductList.cs` | Danh sách, tìm kiếm và phân trang sản phẩm |
-| `Customer/FrmMain.ProductDetail.cs` | Cửa sổ chi tiết sản phẩm (`ShowProduct`) |
-| `Customer/FrmMain.Cart.cs` | Giỏ hàng và đặt hàng COD |
-| `Customer/FrmMain.Profile.cs` | Tab Tài khoản của khách hàng |
-| `Customer/FrmMain.StoreAppearance.cs` | Màu sắc, font, nút và ảnh cho giao diện cửa hàng của khách hàng |
-| `Staff/FrmMain.StaffNavigation.cs` | Tạo các tab nhân viên và quản lý |
-| `Staff/FrmMain.ProductManagement.cs` | Thêm, sửa sản phẩm và tải ảnh |
-| `Staff/FrmMain.CategoryManagement.cs` | Quản lý danh mục |
-| `Staff/FrmMain.Inventory.cs` | Nhập kho, điều chỉnh tồn và lịch sử kho |
-| `Staff/FrmMain.Customers.cs` | Xem đơn của khách hàng |
-| `Staff/FrmMain.Employees.cs` | Tạo, khóa và mở khóa nhân viên |
-| `Staff/FrmMain.PeopleList.cs` | Tải danh sách khách hàng và nhân viên |
-| `Staff/FrmMain.Dashboard.cs` | Thống kê đơn hàng, doanh thu và hàng sắp hết |
-| `Shared/FrmMain.Orders.cs` | Tab Đơn của tôi cho khách hàng, tab Quản lý đơn cho nhân viên và quản lý |
-| `Shared/RetailControls.cs` | Các hàm tạo control và hộp thoại dùng chung |
-| `Shared/RetailList.cs` | Bảng danh sách có tìm kiếm và phân trang |
-| `Shared/FrmSessionInfo.cs` | Form thông tin phiên đăng nhập |
-| `Shared/FrmEmpty.cs` | Form mẫu trống, trước đây là `Form1`, chưa được sử dụng |
+Thư mục [`GUI/`](client/GUI/) chia theo vai trò. Các file `FrmMain.<ChucNang>.cs` là các phần `partial` của cùng một cửa sổ chính. Với form dùng Visual Studio Designer, file `.cs` xử lý sự kiện, `.Designer.cs` khai báo bố cục và `.resx` chứa tài nguyên.
 
-Ảnh banner cửa hàng nằm ở `Customer/Assets/store-hero.png`.
+| Nhóm | File | Chức năng |
+| --- | --- | --- |
+| `Auth/` | [`FrmLogin.cs`](client/GUI/Auth/FrmLogin.cs), [`FrmRegister.cs`](client/GUI/Auth/FrmRegister.cs) | Đăng nhập, lấy thông tin phiên và đăng ký khách hàng. |
+| `Auth/` | [`FrmForgotPassword.cs`](client/GUI/Auth/FrmForgotPassword.cs), [`FrmResetPassword.cs`](client/GUI/Auth/FrmResetPassword.cs), [`AuthLayout.cs`](client/GUI/Auth/AuthLayout.cs) | Yêu cầu mã qua email, đặt mật khẩu mới và bố cục chung cho form xác thực. |
+| `Customer/` | [`FrmMain.CustomerNavigation.cs`](client/GUI/Customer/FrmMain.CustomerNavigation.cs), [`FrmMain.ProductList.cs`](client/GUI/Customer/FrmMain.ProductList.cs), [`FrmMain.ProductDetail.cs`](client/GUI/Customer/FrmMain.ProductDetail.cs) | Điều hướng cửa hàng, tìm và lọc sản phẩm, mở chi tiết. |
+| `Customer/` | [`FrmMain.Cart.cs`](client/GUI/Customer/FrmMain.Cart.cs), [`FrmMain.Profile.cs`](client/GUI/Customer/FrmMain.Profile.cs) | Giỏ hàng, đặt COD và hồ sơ nhận hàng. |
+| `Customer/` | [`FrmMain.StoreAppearance.cs`](client/GUI/Customer/FrmMain.StoreAppearance.cs), [`Assets/`](client/GUI/Customer/Assets/) | Giao diện cửa hàng và ảnh banner. |
+| `Staff/` | [`FrmMain.StaffNavigation.cs`](client/GUI/Staff/FrmMain.StaffNavigation.cs) | Tạo tab cho nhân viên và quản lý, gắn nút với hàm xử lý. |
+| `Staff/` | [`FrmMain.CategoryManagement.cs`](client/GUI/Staff/FrmMain.CategoryManagement.cs), [`FrmMain.ProductManagement.cs`](client/GUI/Staff/FrmMain.ProductManagement.cs), [`FrmMain.Thumbnails.cs`](client/GUI/Staff/FrmMain.Thumbnails.cs) | Quản lý cây danh mục, danh sách sản phẩm, cập nhật thông tin và hiển thị ảnh thu nhỏ. |
+| `Staff/` | [`FrmMain.Inventory.cs`](client/GUI/Staff/FrmMain.Inventory.cs) | Form nhập kho, điều chỉnh tồn và xem lịch sử kho. Bảng tồn hiện tại dùng `LoadProducts()` trong `FrmMain.ProductManagement.cs`. |
+| `Staff/` | [`FrmMain.PeopleList.cs`](client/GUI/Staff/FrmMain.PeopleList.cs), [`FrmMain.Customers.cs`](client/GUI/Staff/FrmMain.Customers.cs), [`FrmMain.Employees.cs`](client/GUI/Staff/FrmMain.Employees.cs) | Tải danh sách người dùng, mở đơn của một khách, tạo và khóa hoặc mở khóa nhân viên. |
+| `Staff/` | [`FrmMain.Dashboard.cs`](client/GUI/Staff/FrmMain.Dashboard.cs) | Tab tổng quan của quản lý, xem số đơn, doanh thu và hàng sắp hết. |
+| `Shared/` | [`FrmMain.cs`](client/GUI/Shared/FrmMain.cs), [`FrmMain.Navigation.cs`](client/GUI/Shared/FrmMain.Navigation.cs), [`FrmMain.Orders.cs`](client/GUI/Shared/FrmMain.Orders.cs) | Khởi tạo màn chính, chọn tab theo vai trò, tải lại khi có sự kiện và hiển thị danh sách, chi tiết đơn. |
+| `Shared/` | [`RetailControls.cs`](client/GUI/Shared/RetailControls.cs), [`RetailList.cs`](client/GUI/Shared/RetailList.cs), [`FrmSessionInfo.cs`](client/GUI/Shared/FrmSessionInfo.cs), [`FrmEmpty.cs`](client/GUI/Shared/FrmEmpty.cs) | Control và hộp thoại dùng chung, bảng có tìm kiếm và phân trang, thông tin phiên và form mẫu. |
+| `Components/` | [`Ui.cs`](client/GUI/Components/Ui.cs) | Thành phần giao diện dùng chung như màu, font, logo và nền. |
+
+### Backend WordPress và dữ liệu
+
+Khi tìm một API, mở `retail-core.php` hoặc `includes/store.php` để xem tuyến đó trỏ tới hàm nào. Ba file nghiệp vụ chính là `catalog.php` cho hàng hóa, `orders.php` cho đơn hàng và `people.php` cho người dùng.
+
+| File | Trách nhiệm |
+| --- | --- |
+| [`retail-core.php`](backend/retail-core/retail-core.php) | Điểm nạp plugin. Đăng ký vai trò, tuyến tài khoản, JWT, tuyến đọc danh mục và sản phẩm công khai. |
+| [`includes/store.php`](backend/retail-core/includes/store.php) | Đăng ký các tuyến nghiệp vụ, kiểm tra quyền theo vai trò, tạo bảng riêng, quản lý thao tác ghi và đọc sự kiện cho Socket. |
+| [`includes/catalog.php`](backend/retail-core/includes/catalog.php) | Định dạng dữ liệu sản phẩm, lưu danh mục, sửa sản phẩm, tải ảnh và ghi lịch sử khi tồn kho thay đổi. |
+| [`includes/orders.php`](backend/retail-core/includes/orders.php) | Đặt COD, kiểm tra giá và tồn, đổi trạng thái, hoàn kho khi hủy và tổng hợp dashboard. |
+| [`includes/people.php`](backend/retail-core/includes/people.php) | Hồ sơ nhận hàng, tìm khách hàng hoặc nhân viên, tạo và khóa tài khoản nhân viên. |
+| [`includes/mail.php`](backend/retail-core/includes/mail.php) | Gửi email chứa mã khôi phục mật khẩu. |
+| [`composer.json`](backend/retail-core/composer.json), [`composer.lock`](backend/retail-core/composer.lock) | Khai báo và cố định phiên bản thư viện PHP dùng bởi plugin. |
+
+Dữ liệu có sẵn của WordPress và WooCommerce được truy cập qua các hàm của hai hệ thống này. Ví dụ tên danh mục nằm ở `wp_terms.name`, mã danh mục cha ở `wp_term_taxonomy.parent` và tồn hiện tại ở khóa `_stock` trong `wp_postmeta` với tiền tố mặc định `wp_`. [Mã nguồn lưu danh mục của WordPress](https://developer.wordpress.org/reference/functions/wp_insert_term/) · [Lưu và đọc tồn kho của WooCommerce](https://woocommerce.github.io/code-reference/files/woocommerce-includes-data-stores-class-wc-product-data-store-cpt.html)
+
+Retail Core tạo ba bảng nghiệp vụ trong `retail_store_install()`. Khi tra cứu trên máy, thay `wp_` bằng tiền tố của website nếu có cấu hình khác. [Hàm tạo bảng](backend/retail-core/includes/store.php#L11)
+
+| Bảng | Lưu dữ liệu gì |
+| --- | --- |
+| `wp_retail_checkout_keys` | Khóa chống đặt trùng, mã băm của yêu cầu và ID đơn đã tạo. |
+| `wp_retail_stock_moves` | Mỗi lần nhập, điều chỉnh, trừ hoặc hoàn kho, kèm số tồn sau thay đổi, lý do, người thao tác và liên kết đơn nếu có. |
+| `wp_retail_events` | Sự kiện đơn hàng, danh mục và tồn kho để Socket Server đọc theo con trỏ. |
+
+### Socket Server và cân bằng tải
+
+Socket Server phục vụ kết nối từ WinForms. Load Balancer có thể đứng giữa hai bên để chọn một Socket Server cho mỗi kết nối TCP. WinForms gọi HTTP REST trực tiếp tới WordPress. [Chạy Socket Server](socket-server/README.md) · [Chạy cụm cân bằng tải](load-balancer/README.md)
+
+| File hoặc nhóm file | Chức năng |
+| --- | --- |
+| [`socket-server/Server/Program.cs`](socket-server/Server/Program.cs), [`ServerOptions.cs`](socket-server/Server/ServerOptions.cs), [`appsettings.json`](socket-server/Server/appsettings.json) | Khởi động server, đọc và kiểm tra cổng, URL WordPress, thời hạn chờ và giới hạn kết nối. |
+| [`Services/TcpSocketServer.cs`](socket-server/Server/Services/TcpSocketServer.cs), [`Clients/ClientConnection.cs`](socket-server/Server/Clients/ClientConnection.cs) | Lắng nghe TCP, nhận kết nối và đọc hoặc gửi từng dòng JSON. |
+| [`Handlers/ClientHandler.cs`](socket-server/Server/Handlers/ClientHandler.cs), [`Models/Messages.cs`](socket-server/Server/Models/Messages.cs) | Định nghĩa gói tin và xử lý `health`, `auth`, `watch`, `ping`, `disconnect`. |
+| [`Services/WordPressAuthService.cs`](socket-server/Server/Services/WordPressAuthService.cs) | Gọi `/permission-check` và `/socket-events` của WordPress. |
+| [`socket-server/tests/integration.py`](socket-server/tests/integration.py) | Kiểm thử giao thức TCP và phản hồi từ WordPress giả lập. |
+| [`load-balancer/start.ps1`](load-balancer/start.ps1), [`Proxy/appsettings.json`](load-balancer/Proxy/appsettings.json), [`Proxy/Options.cs`](load-balancer/Proxy/Options.cs) | Khởi động cụm local và cấu hình cổng, các server đích và thuật toán. |
+| [`Proxy/Program.cs`](load-balancer/Proxy/Program.cs), [`Dashboard/Program.cs`](load-balancer/Dashboard/Program.cs) | Điểm chạy của proxy trên terminal và giao diện theo dõi cụm. |
+| [`Proxy/TcpBalancer.cs`](load-balancer/Proxy/TcpBalancer.cs), [`Proxy/ServerPool.cs`](load-balancer/Proxy/ServerPool.cs) | Kiểm tra sức khỏe, chọn server bằng Least Connections hoặc Round Robin và chuyển tiếp TCP hai chiều. |
+| [`Dashboard/MainForm.cs`](load-balancer/Dashboard/MainForm.cs), [`Rendering.cs`](load-balancer/Dashboard/Rendering.cs), [`Activity.cs`](load-balancer/Dashboard/Activity.cs), [`Simulation.cs`](load-balancer/Dashboard/Simulation.cs) | Hiển thị số kết nối và nhật ký, đổi thuật toán, bật hoặc tạm dừng server, tạo tải thử. Đây là dashboard mạng. Tab doanh thu của cửa hàng nằm trong WinForms. |
+| [`load-balancer/tests/cluster.py`](load-balancer/tests/cluster.py) | Kiểm thử phân tải, giới hạn kết nối, lỗi server và kết nối lại. |
+
+### Lần theo thao tác thực tế
+
+| Thao tác | Đọc theo thứ tự |
+| --- | --- |
+| Đăng nhập | [`FrmLogin.cs`](client/GUI/Auth/FrmLogin.cs) → [`AuthService.cs`](client/Services/AuthService.cs) gọi `POST /login` và `GET /me` → [`retail-core.php`](backend/retail-core/retail-core.php) xác thực và trả vai trò. |
+| Thêm danh mục con | [`FrmMain.CategoryManagement.cs`](client/GUI/Staff/FrmMain.CategoryManagement.cs) gửi `name` và `parent_id` qua `POST /admin/categories` → [`retail_save_category()`](backend/retail-core/includes/catalog.php#L95) lưu vào WordPress. `parent_id = 0` tạo danh mục cấp ngoài cùng. |
+| Xem tồn hoặc lịch sử | [`FrmMain.StaffNavigation.cs`](client/GUI/Staff/FrmMain.StaffNavigation.cs) gắn nút cho tab **Kho hàng** → [`FrmMain.ProductManagement.cs`](client/GUI/Staff/FrmMain.ProductManagement.cs) gọi `GET /admin/products` để hiển thị `stock` → [`FrmMain.Inventory.cs`](client/GUI/Staff/FrmMain.Inventory.cs) gọi `GET /admin/stock/{id}` khi mở **Lịch sử**. |
+| Đặt đơn COD | [`FrmMain.Cart.cs`](client/GUI/Customer/FrmMain.Cart.cs) gọi `POST /orders` → [`retail_place_order()`](backend/retail-core/includes/orders.php#L31) kiểm tra giỏ, tạo đơn WooCommerce và trừ tồn → [`FrmMain.Orders.cs`](client/GUI/Shared/FrmMain.Orders.cs) hiển thị đơn và thao tác theo vai trò. |
 
 ## Chạy module 1–7 trên máy local
 
