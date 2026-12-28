@@ -2,7 +2,7 @@
 
 Đồ án NT106 - Ứng dụng quản lý cửa hàng
 
-Xem [ảnh giao diện WinForms theo vai trò](docs/ui/README.md) và [hướng dẫn mô phỏng kết nối TCP](load-balancer/README.md).
+Xem [danh sách REST API](#rest-api), [ảnh giao diện WinForms theo vai trò](docs/ui/README.md) và [hướng dẫn mô phỏng kết nối TCP](load-balancer/README.md).
 
 Để hiện đơn vị tiền và biểu đồ theo ngày, cập nhật hai file `includes/catalog.php` và `includes/orders.php` trong bản plugin Retail Core đang chạy từ `backend/retail-core/`. API trả thêm `currency` cho sản phẩm và `daily_revenue` cho màn hình tổng quan. Biểu đồ dùng ngày hoàn thành đơn theo giờ Việt Nam, còn số lượng và trạng thái đơn dùng ngày tạo. Các đồng tiền được thống kê riêng. Không cần thay đổi schema.
 
@@ -22,15 +22,13 @@ NT106-QuanLyCuaHang/
 │
 ├── backend/                         # Backend PHP / WordPress
 │   └── retail-core/
-│       ├── retail-core.php          # File chính của plugin
-│       ├── README.md                # Tài liệu plugin
+│       ├── retail-core.php          # Tài khoản, phiên và tuyến công khai
 │       └── includes/
-│           ├── routes/             # Khai báo REST API
-│           ├── controllers/        # Xử lý request, trả JSON
-│           ├── models/             # Truy vấn dữ liệu
-│           ├── database/           # Tạo/migrate bảng
-│           ├── middlewares/        # Auth, phân quyền
-│           └── helpers/            # Hàm PHP dùng chung
+│           ├── store.php            # Tuyến nghiệp vụ, phân quyền và sự kiện
+│           ├── catalog.php          # Sản phẩm, danh mục và tồn kho
+│           ├── orders.php           # Đơn COD, trạng thái đơn và dashboard
+│           ├── people.php           # Hồ sơ, khách hàng và nhân viên
+│           └── mail.php             # Gửi thư khôi phục mật khẩu
 │
 ├── load-balancer/                   # Proxy TCP, dashboard và kiểm thử nhiều server
 ├── socket-server/                   # C# TCP Server
@@ -49,7 +47,6 @@ NT106-QuanLyCuaHang/
 ├── docs/                            # Tài liệu đồ án
 │   ├── architecture/                # Kiến trúc hệ thống
 │   ├── use-case/                    # Use Case
-│   ├── api/                         # API docs + JSON mẫu
 │   ├── ui/                          # Mockup / ảnh giao diện
 │   └── diagrams/                    # File draw.io
 │
@@ -156,396 +153,154 @@ Phần khôi phục kết nối tới `smtp.gmail.com:587` bằng STARTTLS. Khi 
 
 ## REST API
 
-Backend cung cấp REST API thông qua plugin **Retail Core** trên WordPress.
-Ứng dụng C# WinForms sử dụng API để xác thực người dùng và thực hiện
-các chức năng của hệ thống.
+API của plugin **Retail Core** dùng base URL `http://retail-management.test/wp-json/retail/v1` trên máy local. Các đường dẫn trong bảng nối tiếp sau base URL này. WinForms đọc địa chỉ từ [`client/App.config`](client/App.config), có thể ghi đè bằng `RETAIL_API_URL`.
 
-### API Overview
+### Luồng xử lý
 
-| Property | Value |
-|---|---|
-| Base URL | `http://retail-management.test/wp-json/retail/v1` |
-| API Version | `v1` |
-| Data Format | JSON |
-| Authentication | Bearer JWT |
-| Signing Algorithm | HS256 |
-| Access Token Lifetime | 3.600 giây (1 giờ) |
+```mermaid
+flowchart LR
+    UI["WinForms"] -->|HTTP REST| WP["WordPress · Retail Core"]
+    WP --> WC["WooCommerce · sản phẩm, tồn kho, đơn hàng"]
+    WP --> DB["MySQL · lịch sử kho, mã chống trùng, sự kiện"]
+    UI -->|TCP| Socket["Socket Server"]
+    Socket -->|REST · kiểm tra quyền và đọc sự kiện| WP
+    Socket -->|Thông báo cập nhật| UI
+```
 
-Base URL trên sử dụng địa chỉ WordPress trong môi trường local.
-Thay địa chỉ này bằng URL tương ứng khi chạy trên môi trường khác.
+WinForms gọi REST để đọc và ghi dữ liệu. Khi có thông báo TCP, WinForms gọi lại REST để lấy dữ liệu mới. Có thể đặt [TCP Load Balancer](load-balancer/README.md) giữa WinForms và các Socket Server.
 
-Các endpoint bên dưới được viết tương đối so với Base URL.
+| Nhóm | Dùng khi |
+| --- | --- |
+| [Tài khoản và phiên](#tài-khoản-và-phiên) | Đăng ký, đăng nhập, lấy vai trò, đăng xuất và khôi phục mật khẩu |
+| [Danh mục và sản phẩm](#danh-mục-và-sản-phẩm) | Duyệt cửa hàng, tìm sản phẩm, chỉnh thông tin và tải ảnh |
+| [Kho hàng](#kho-hàng) | Xem tồn, nhập kho, điều chỉnh và xem lịch sử |
+| [Hồ sơ và đơn hàng của khách](#hồ-sơ-và-đơn-hàng-của-khách) | Cập nhật người nhận, đặt COD, xem hoặc hủy đơn |
+| [Quản lý đơn hàng](#quản-lý-đơn-hàng) | Lọc đơn, xác nhận, giao, hoàn thành hoặc hủy |
+| [Khách hàng, nhân viên và báo cáo](#khách-hàng-nhân-viên-và-báo-cáo) | Tra cứu người dùng, quản lý tài khoản nhân viên và xem doanh thu |
+| [Socket và cập nhật thời gian thực](#socket-và-cập-nhật-thời-gian-thực) | Kiểm tra quyền kết nối và nhận thông báo khi dữ liệu thay đổi |
 
-**Request Headers — JSON body**
+### Gửi yêu cầu và đọc phản hồi
+
+- Gửi `Content-Type: application/json` khi có body JSON. Tuyến tải ảnh dùng `multipart/form-data`.
+- Tuyến yêu cầu đăng nhập nhận `Authorization: Bearer <access_token>`. Lấy token từ `POST /login`. Token có hiệu lực 3.600 giây.
+- Các vai trò trong bảng là **Khách** (`retail_customer`), **Nhân viên** (`retail_staff`) và **Quản lý** (`retail_manager`). **Công khai** có thể gọi trước đăng nhập.
+- `{id}` là ID số của đối tượng ghi trong cột chức năng. `page` bắt đầu từ 1 và mặc định là 1. Kích thước trang tùy tuyến.
+- Phản hồi thành công có `success: true` cùng các trường liệt kê trong bảng. Thao tác đọc và cập nhật thường trả `200`, các thao tác tạo mới có thể trả `201`.
+- Lỗi WordPress thường có `code`, `message` và `data.status`. Ví dụ `401` khi token thiếu, sai, hết hạn hoặc đã bị thu hồi, `403` khi thiếu quyền và `409` khi dữ liệu xung đột với trạng thái hiện tại. Chi tiết sản phẩm công khai trả `404` với `success: false` và `message` nếu không tìm thấy.
+
+### Tài khoản và phiên
+
+| Tuyến | Quyền | Body JSON | Kết quả |
+| --- | --- | --- | --- |
+| `POST /register` | Công khai | `username`, `email`, `password` | Tạo Khách và trả `user_id` (`201`). Mật khẩu tối thiểu 8 byte. |
+| `POST /login` | Công khai | `username`, `password` | `user_id`, `access_token`, `token_type` và `expires_in`. |
+| `GET /me` | JWT hợp lệ | — | `user` gồm `id`, `username`, `email` và `roles` để WinForms chọn giao diện theo vai trò. |
+| `POST /logout` | JWT hợp lệ | — | Thu hồi các token hiện có của tài khoản, trả `message`. |
+| `POST /forgot-password` | Công khai | `email` | Yêu cầu gửi mã khôi phục. Phản hồi `message` giống nhau cho email có hoặc không có tài khoản. |
+| `POST /reset-password` | Công khai, cần mã khôi phục | `username`, `key`, `new_password` | Đặt mật khẩu mới và trả `message`. `key` là mã trong email. |
+
+Luồng vào ứng dụng đi từ `POST /login` → `GET /me` → tải màn hình theo vai trò. Ví dụ body đăng nhập là `{"username":"nhanvien_demo","password":"<mat_khau>"}`. Phản hồi đăng nhập cấp `access_token` để gửi trong header của các yêu cầu tiếp theo.
+
+Luồng quên mật khẩu đi từ `POST /forgot-password` → lấy mã trong email → `POST /reset-password` → đăng nhập lại. API giới hạn gửi lại trong 60 giây cho cùng một email. Sau khi đổi mật khẩu, mã khôi phục đã dùng và các JWT cũ hết hiệu lực. [Khai báo tuyến và xử lý tài khoản](backend/retail-core/retail-core.php#L58)
+
+### Danh mục và sản phẩm
+
+| Tuyến | Quyền | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `GET /categories` | Công khai | — | `categories` gồm `id`, `name`, `slug`, `parent_id`. Có cả danh mục trống. |
+| `GET /products` | Công khai | Query `search`, `category` (slug), `page`, `per_page` | `products` và `pagination` gồm `page`, `per_page`, `total`, `total_pages`. Mặc định 10 sản phẩm/trang, tối đa 50. |
+| `GET /products/{id}` | Công khai | ID sản phẩm | `product` kèm `description` và `short_description`. |
+| `POST /admin/categories` | Nhân viên, Quản lý | JSON `name`, `parent_id` (mặc định `0`), `id` khi sửa | ID danh mục. Bỏ `id` để tạo. |
+| `DELETE /admin/categories/{id}` | Nhân viên, Quản lý | ID danh mục | Xóa danh mục trống, không có danh mục con. Danh mục mặc định được bảo vệ. |
+| `GET /admin/products` | Nhân viên, Quản lý | Query `page`, `search` | `products` và `pagination.total_pages`, 25 sản phẩm đơn giản/trang. Dùng chung cho **Sản phẩm** và **Kho hàng**. |
+| `POST /admin/products` | Nhân viên, Quản lý | JSON `name`, `price`, `description`, `status` (`publish` hoặc `draft`), `category_id` tùy chọn, `id` khi sửa | `product`. Bỏ `id` để tạo sản phẩm đơn giản với tồn ban đầu bằng 0. `category_id: 0` xóa gán danh mục. |
+| `POST /admin/products/{id}/image` | Nhân viên, Quản lý | Tệp `image` trong `multipart/form-data` | `product` có `image_url`. Nhận JPG, PNG hoặc WebP tối đa 5 MB. |
+
+Thông tin sản phẩm dùng chung có `id`, `name`, `price`, `currency`, `status`, `stock`, `stock_status`, `can_order` và `image_url`. [Tuyến công khai](backend/retail-core/retail-core.php#L480) · [Xử lý danh mục và sản phẩm](backend/retail-core/includes/catalog.php)
+
+### Kho hàng
+
+Mở **Kho hàng** hoặc **Tìm / làm mới** gọi `GET /admin/products?page=1&search=`. Backend lấy tồn hiện tại bằng `get_stock_quantity()` của WooCommerce và trả trường `products[].stock`. WinForms dùng trường đó cho cột **Tồn kho** và hiển thị `–` khi giá trị là `null`. [Backend](backend/retail-core/includes/catalog.php#L5) · [WinForms](client/GUI/Staff/FrmMain.ProductManagement.cs#L17)
+
+| Tuyến | Quyền | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `GET /admin/stock/{id}` | Nhân viên, Quản lý | ID sản phẩm, query `page` | `moves` và `has_more`, tối đa 50 giao dịch/trang, mới nhất trước. |
+| `POST /admin/stock/{id}` | Nhân viên, Quản lý | ID sản phẩm, JSON `mode`, `quantity`, `reason` | Cập nhật tồn và trả `product`. WinForms tải lại danh sách sau khi lưu. |
+
+Cùng một tuyến `POST` phục vụ hai thao tác. Với **Nhập kho**, `mode: "import"` cộng thêm `quantity` dương vào tồn hiện tại. Với **Điều chỉnh tồn**, `mode: "adjust"` đặt tồn bằng `quantity` đã kiểm kê, có thể bằng 0. Cả hai cần lý do. Yêu cầu dưới đây đặt tồn sản phẩm `20` về `10`.
 
 ```http
+POST /wp-json/retail/v1/admin/stock/20
+Authorization: Bearer <access_token>
 Content-Type: application/json
+
+{"mode":"adjust","quantity":10,"reason":"Kiểm kê cuối ngày"}
 ```
 
-**Request Headers — Bearer authentication**
+Với tiền tố mặc định `wp_`, sản phẩm là bản ghi `post_type = 'product'` trong `wp_posts`. WooCommerce lưu tồn hiện tại ở `wp_postmeta` với `post_id` bằng ID sản phẩm, `meta_key = '_stock'` và số lượng trong `meta_value`. [Mã nguồn WooCommerce đọc tồn kho](https://woocommerce.github.io/code-reference/files/woocommerce-includes-data-stores-class-wc-product-data-store-cpt.html)
 
-```http
-Authorization: Bearer <access_token>
-```
+Retail Core ghi lịch sử riêng vào bảng `wp_retail_stock_moves`. Một giao dịch có `change_qty`, `stock_after`, `order_id`, `actor_id`, `reason` và `created_at` theo UTC. Luồng nhập, điều chỉnh, đặt đơn và hủy đơn đều dùng hàm `retail_set_stock()` để cập nhật tồn và ghi lịch sử. [Backend kho](backend/retail-core/includes/catalog.php#L176) · [WinForms kho](client/GUI/Staff/FrmMain.Inventory.cs)
 
-Các giá trị tài khoản, ID và token trong ví dụ chỉ mang tính minh họa.
+### Hồ sơ và đơn hàng của khách
 
-### Response Format
+| Tuyến | Quyền | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `GET /profile` | Khách | — | `profile` gồm `id`, `username`, `email`, `name`, `phone`, `address` và `locked`. |
+| `POST /profile` | Khách | JSON `name`, `phone`, `address` | Cập nhật thông tin nhận hàng mặc định, trả `profile`. |
+| `POST /orders` | Khách | Header `Idempotency-Key` (UUID v4). JSON `items`, `recipient`, `expected_subtotal` | Tạo đơn COD trạng thái `pending`, trừ tồn và trả `order` (`201`). |
+| `GET /orders` | Khách | Query `page`, `status` tùy chọn | `orders` của mình và `pagination.total_pages`, 25 đơn/trang. |
+| `GET /orders/{id}` | Khách | ID đơn của mình | `order` kèm `items`, `phone`, `address` và `cancel_reason`. |
+| `POST /orders/{id}/cancel` | Khách | ID đơn của mình, JSON `reason` | Hủy đơn đang `pending`, hoàn tồn và trả `order`. |
 
-**Success Response**
-
-Sử dụng HTTP status tương ứng và trường `success: true`.
-Các trường dữ liệu còn lại được mô tả tại từng endpoint.
-
-**Error Response**
-
-Sử dụng cấu trúc lỗi của WordPress REST API:
+Ví dụ body đặt COD với số lượng 2 cho sản phẩm mã `20`, giá mỗi sản phẩm `35000` theo đơn vị tiền của cửa hàng.
 
 ```json
 {
-  "code": "invalid_credentials",
-  "message": "Ten dang nhap hoac mat khau khong dung",
-  "data": {
-    "status": 401
-  }
+  "items": [{"product_id": 20, "quantity": 2}],
+  "recipient": {"name": "Nguyễn Văn A", "phone": "0900000000", "address": "Thủ Đức, TP.HCM"},
+  "expected_subtotal": "70000"
 }
 ```
 
-| Field | Type | Description |
-|---|---|---|
-| `code` | string | Error code để client xác định cách xử lý |
-| `message` | string | Error message mô tả lỗi |
-| `data.status` | integer | HTTP status code tương ứng |
+Backend kiểm tra sản phẩm, giá và lượng hàng còn bán được trước khi tạo đơn. Giá hoặc tồn thay đổi có thể trả `409`, ví dụ `price_changed` hoặc `out_of_stock`. Nếu cần gửi lại cùng yêu cầu do mất phản hồi, dùng lại `Idempotency-Key` và cùng nội dung để nhận đơn đã tạo (`200`). Cùng khóa với nội dung khác trả `409 duplicate_key`. [Xử lý hồ sơ](backend/retail-core/includes/people.php#L30) · [Xử lý đặt COD](backend/retail-core/includes/orders.php#L31)
 
-Client xử lý lỗi dựa trên HTTP status code và `code`, không phụ thuộc
-vào nội dung chính xác của `message`.
+### Quản lý đơn hàng
 
-### Authentication
+| Tuyến | Quyền | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `GET /admin/orders` | Nhân viên, Quản lý | Query `page`, `status`, `customer_id` tùy chọn | `orders` từ WinForms và `pagination.total_pages`, 25 đơn/trang. |
+| `GET /admin/orders/{id}` | Nhân viên, Quản lý | ID đơn từ WinForms | Chi tiết `order`. |
+| `POST /admin/orders/{id}/status` | Nhân viên, Quản lý | ID đơn, JSON `status` và `reason` khi hủy | Chuyển trạng thái và trả `order`. |
 
-Nhóm API quản lý đăng ký, đăng nhập, thông tin tài khoản, đăng xuất
-và khôi phục mật khẩu.
+Trạng thái khi xử lý thành công đi từ `pending` (chờ xác nhận) → `on-hold` (đã xác nhận) → `processing` (đang giao) → `completed` (hoàn thành). Nhân viên và quản lý có thể chuyển `pending` hoặc `on-hold` sang `cancelled`, đồng thời hoàn tồn. `completed` và `cancelled` là trạng thái cuối. [Xử lý trạng thái đơn](backend/retail-core/includes/orders.php#L249)
 
-#### Endpoint Summary
+### Khách hàng, nhân viên và báo cáo
 
-| Method | Endpoint | Description | Authentication |
-|---|---|---|---|
-| POST | `/register` | Đăng ký tài khoản khách hàng | None |
-| POST | `/login` | Đăng nhập và cấp access token | None |
-| GET | `/me` | Lấy thông tin tài khoản hiện tại | Bearer JWT |
-| POST | `/logout` | Đăng xuất và thu hồi token | Bearer JWT |
-| POST | `/forgot-password` | Yêu cầu khôi phục mật khẩu qua email | None |
-| POST | `/reset-password` | Đặt lại mật khẩu bằng mã khôi phục | Reset key trong request body |
+| Tuyến | Quyền | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| `GET /admin/customers` | Nhân viên, Quản lý | Query `page`, `search` | `people` và `pagination.total_pages`, 25 khách/trang. Dùng `customer_id` để lọc đơn của khách. |
+| `GET /admin/employees` | Quản lý | Query `page`, `search` | `people` và `pagination.total_pages`, 25 nhân viên/trang. |
+| `POST /admin/employees` | Quản lý | JSON `username`, `email`, `password`, `name` | Tạo tài khoản Nhân viên, trả `person` (`201`). |
+| `POST /admin/employees/{id}/lock` | Quản lý | ID nhân viên, JSON `locked` kiểu boolean | Khóa hoặc mở khóa và trả `person`. Khi đổi trạng thái, phiên cũ bị thu hồi. |
+| `GET /admin/dashboard` | Quản lý | Query `from` và `to` dạng `YYYY-MM-DD` | `order_count`, `counts`, `revenue`, `daily_revenue` và `low_stock`. |
 
-#### Register
+Dashboard mặc định lấy từ đầu tháng đến hôm nay theo giờ Việt Nam. `counts` đếm theo ngày tạo, còn `revenue` và `daily_revenue` lấy đơn hoàn thành theo ngày hoàn thành và tách theo đồng tiền. `low_stock` là danh sách sản phẩm đang bán có theo dõi tồn và còn tối đa 5. [Xử lý người dùng](backend/retail-core/includes/people.php) · [Xử lý dashboard](backend/retail-core/includes/orders.php#L304)
 
-`POST /register`
+### Socket và cập nhật thời gian thực
 
-Tạo tài khoản mới với role `retail_customer`.
-Role được gán bởi server; client không được lựa chọn role
-thông qua endpoint này.
+| Tuyến REST do Socket Server gọi | Quyền | Đầu vào và kết quả |
+| --- | --- | --- |
+| `GET /permission-check` | JWT và capability `retail_view_orders`, mặc định cấp cho Nhân viên và Quản lý | Kiểm tra quyền khi Socket nhận `auth`. Thành công trả `success: true` và `message`. |
+| `GET /socket-events` | Khách, Nhân viên, Quản lý | Bỏ `after` để lấy con trỏ mới nhất. Gửi `after=<cursor>` để nhận `cursor` mới và `events` gồm `type`, `id`. Khách nhận sự kiện đơn của mình và sự kiện kho, danh mục. |
 
-**Authentication:** None.
+WinForms kết nối TCP mặc định tại `127.0.0.1:9001`. Mỗi thông điệp là một dòng JSON UTF-8. `auth` và `watch` mang trường `token` với giá trị access token.
 
-**Request Body**
+| Thông điệp TCP gửi lên | Phản hồi |
+| --- | --- |
+| `watch` | `auth_result`, sau đó `changed` hoặc `pong`. Socket đọc `/socket-events` khoảng mỗi 2 giây. |
+| `auth` | `auth_result` để kiểm tra quyền xem đơn. |
+| `ping` | `pong` sau khi xác thực bằng `auth`. |
+| `disconnect` | `disconnected`, sau đó đóng kết nối. |
+| `health` | `health` cho TCP Load Balancer kiểm tra Socket Server, sau đó đóng kết nối. |
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `username` | string | Yes | Tên đăng nhập hợp lệ theo quy tắc WordPress |
-| `email` | string | Yes | Địa chỉ email hợp lệ |
-| `password` | string | Yes | Mật khẩu dài tối thiểu 8 byte |
-
-Khoảng trắng đầu/cuối của `username` và `email` được loại bỏ.
-Tên đăng nhập và email được WordPress kiểm tra khi tạo tài khoản,
-bao gồm kiểm tra trùng lặp.
-
-**Request Example**
-
-```json
-{
-  "username": "customer_demo",
-  "email": "customer@example.com",
-  "password": "DemoPass123!"
-}
-```
-
-**Success Response — `201 Created`**
-
-```json
-{
-  "success": true,
-  "user_id": 12
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `success` | boolean | Kết quả xử lý |
-| `user_id` | integer | ID tài khoản vừa được tạo |
-
-**Error Responses**
-
-| HTTP Status | Error Code | Description |
-|---|---|---|
-| 400 | `invalid_input` | Thiếu field, sai kiểu dữ liệu hoặc thông tin đăng ký không hợp lệ |
-| 400 | `registration_failed` | Không thể tạo tài khoản, ví dụ tên đăng nhập hoặc email đã tồn tại |
-
-**Notes**
-
-Đăng ký thành công không tự đăng nhập. Client cần gọi `/login`
-để nhận access token.
-
-#### Login
-
-`POST /login`
-
-Xác thực thông tin tài khoản thông qua WordPress và cấp JWT
-để sử dụng với các endpoint yêu cầu authentication.
-
-**Authentication:** None.
-
-**Request Body**
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `username` | string | Yes | Định danh đăng nhập được WordPress hỗ trợ; không được rỗng sau khi loại bỏ khoảng trắng đầu/cuối |
-| `password` | string | Yes | Mật khẩu tài khoản; không được rỗng |
-
-**Request Example**
-
-```json
-{
-  "username": "customer_demo",
-  "password": "DemoPass123!"
-}
-```
-
-**Success Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "user_id": 12,
-  "access_token": "<access_token>",
-  "token_type": "Bearer",
-  "expires_in": 3600
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `success` | boolean | Kết quả xử lý |
-| `user_id` | integer | ID tài khoản đã xác thực |
-| `access_token` | string | JWT dùng để gọi API |
-| `token_type` | string | Loại token, có giá trị `Bearer` |
-| `expires_in` | integer | Thời gian hiệu lực, tính bằng giây |
-
-**Error Responses**
-
-| HTTP Status | Error Code | Description |
-|---|---|---|
-| 400 | `invalid_input` | Dữ liệu đăng nhập thiếu, rỗng hoặc sai kiểu |
-| 401 | `invalid_credentials` | Thông tin đăng nhập không chính xác |
-| 500 | `jwt_config_error` | Server chưa cấu hình signing key hợp lệ |
-
-**Notes**
-
-Access token hết hạn sau 1 giờ. Hiện chưa cung cấp refresh token endpoint;
-người dùng cần đăng nhập lại để nhận token mới.
-
-#### Get Current User
-
-`GET /me`
-
-Trả về thông tin của tài khoản được xác định từ JWT.
-Client không cần gửi user ID.
-
-**Authentication:** Bearer JWT.
-
-**Request Headers**
-
-```http
-Authorization: Bearer <access_token>
-```
-
-**Request Body:** None.
-
-**Success Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "user": {
-    "id": 12,
-    "username": "customer_demo",
-    "email": "customer@example.com",
-    "roles": [
-      "retail_customer"
-    ]
-  }
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `user.id` | integer | ID tài khoản |
-| `user.username` | string | Tên đăng nhập |
-| `user.email` | string | Email tài khoản |
-| `user.roles` | array of strings | Danh sách role hiện tại |
-
-**Error Responses**
-
-Áp dụng bảng **Common Authentication Errors** bên dưới.
-
-#### Logout
-
-`POST /logout`
-
-Thu hồi toàn bộ JWT đã cấp trước đó cho tài khoản đang đăng nhập.
-Các token cũ trên thiết bị khác cũng mất hiệu lực.
-
-**Authentication:** Bearer JWT.
-
-**Request Headers**
-
-```http
-Authorization: Bearer <access_token>
-```
-
-**Request Body:** None.
-
-**Success Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Da dang xuat"
-}
-```
-
-**Error Responses**
-
-Áp dụng bảng **Common Authentication Errors** bên dưới.
-
-**Notes**
-
-Sau khi thành công, client xóa token đang lưu và chuyển người dùng
-về màn hình đăng nhập. Token cũ tiếp tục gọi protected endpoint
-sẽ bị từ chối.
-
-#### Forgot Password
-
-`POST /forgot-password`
-
-Yêu cầu gửi hướng dẫn khôi phục tới email của tài khoản.
-Email chứa tên đăng nhập và reset key để sử dụng tại
-endpoint `/reset-password`.
-
-**Authentication:** None.
-
-**Request Body**
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `email` | string | Yes | Email của tài khoản cần khôi phục |
-
-**Request Example**
-
-```json
-{
-  "email": "customer@example.com"
-}
-```
-
-**Success Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Neu email ton tai, huong dan khoi phuc se duoc gui"
-}
-```
-
-**Error Responses**
-
-| HTTP Status | Error Code | Description |
-|---|---|---|
-| 400 | `invalid_input` | Email bị thiếu, sai kiểu hoặc không đúng định dạng |
-
-**Notes**
-
-- Với email đúng định dạng, response không tiết lộ tài khoản
-  có tồn tại trong hệ thống hay không.
-- Hệ thống giới hạn gửi lại trong khoảng 60 giây cho cùng một email.
-  Request trong khoảng này vẫn nhận response chung như trên.
-- `200 OK` không xác nhận email đã được gửi hoặc đã đến hộp thư.
-- Chức năng yêu cầu WordPress được cấu hình gửi email.
-
-#### Reset Password
-
-`POST /reset-password`
-
-Xác minh reset key với tài khoản tương ứng và cập nhật mật khẩu mới.
-Endpoint không yêu cầu JWT; việc xác minh dựa trên `username` và `key`.
-
-**Authentication:** Reset key trong request body; không yêu cầu Bearer JWT.
-
-**Request Body**
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `username` | string | Yes | Tên đăng nhập được cung cấp trong email khôi phục |
-| `key` | string | Yes | Reset key nhận qua email |
-| `new_password` | string | Yes | Mật khẩu mới dài tối thiểu 8 byte |
-
-**Request Example**
-
-```json
-{
-  "username": "customer_demo",
-  "key": "<reset_key>",
-  "new_password": "NewDemoPass456!"
-}
-```
-
-**Success Response — `200 OK`**
-
-```json
-{
-  "success": true,
-  "message": "Da dat lai mat khau"
-}
-```
-
-**Error Responses**
-
-| HTTP Status | Error Code | Description |
-|---|---|---|
-| 400 | `invalid_input` | Thiếu field, sai kiểu hoặc dữ liệu không đạt yêu cầu |
-| 400 | `invalid_reset_key` | Reset key không hợp lệ hoặc đã hết hạn |
-
-**Notes**
-
-Sau khi đặt lại mật khẩu thành công:
-
-- Reset key đã sử dụng không còn hợp lệ.
-- Các JWT cũ của tài khoản bị thu hồi.
-- Người dùng cần đăng nhập lại bằng mật khẩu mới.
-
-Thời hạn reset key được quản lý bởi WordPress.
-
-#### Common Authentication Errors
-
-Bảng sau áp dụng cho các endpoint yêu cầu Bearer JWT
-trong nhóm Authentication: `/me` và `/logout`.
-
-| HTTP Status | Error Code | Description |
-|---|---|---|
-| 401 | `missing_token` | Thiếu Authorization header hoặc sai định dạng Bearer |
-| 401 | `invalid_token` | Token không hợp lệ, hết hạn, không đạt kiểm tra claims hoặc tài khoản không tồn tại |
-| 401 | `revoked_token` | Token đã bị thu hồi |
-| 500 | `jwt_config_error` | Server chưa cấu hình signing key hợp lệ |
-
-#### Password Validation
-
-Mã nguồn hiện kiểm tra độ dài bằng `strlen()` của PHP, tức số byte.
-Với mật khẩu ASCII, 8 byte tương ứng 8 ký tự.
+Sự kiện `catalog_changed`, `stock_changed`, `order_created` và `order_updated` báo cho WinForms tải lại dữ liệu liên quan. [Giao thức Socket](socket-server/README.md) · [Khai báo tuyến nghiệp vụ REST](backend/retail-core/includes/store.php#L85)
